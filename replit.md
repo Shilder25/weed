@@ -93,3 +93,126 @@ Preferred communication style: Simple, everyday language.
 - WebSocket connection management for real-time data
 - Query-based data fetching with automatic refetching intervals
 - Error handling and fallback mechanisms for API failures
+
+## Solana Wallet Integration
+
+### Overview
+The application integrates with Solana wallets (Phantom, Solflare) to provide personalized portfolio tracking, custom usernames, and real-time blockchain data.
+
+### Architecture
+
+**Backend - Wallet Profiles**:
+- Wallet profile schema with walletAddress (unique), username (unique), timestamps
+- REST API routes:
+  - `GET /api/wallet/profile/:address` - Fetch profile by wallet address
+  - `POST /api/wallet/profile` - Create new profile (returns 201, 409 on duplicate)
+  - `DELETE /api/wallet/profile/:address` - Delete profile (returns 204, 404 if not found)
+- In-memory storage with MemStorage implementation
+- Proper HTTP status codes: 201 (created), 204 (deleted), 404 (not found), 409 (conflict), 422 (validation error)
+
+**Frontend - Wallet Infrastructure**:
+- `WalletContext`: Manages wallet connection state, auto-reconnect, late-injection detection
+- Direct Solana JSON-RPC calls (avoiding Buffer polyfills in browser)
+- Wallet event handling: connect, disconnect, accountChanged
+- localStorage persistence for auto-reconnect across sessions
+
+**Hooks**:
+- `useWallet`: Wallet connection state and control
+- `useWalletBalance`: SOL balance and USD conversion (Binance price)
+- `usePortfolioAnalyzer`: Top 3 token holdings by USD value
+  - Supports native SOL, SPL tokens, and Token-2022
+  - Jupiter Price API integration for token pricing
+  - Aggregates balances across multiple token accounts
+  - Filters out NFTs (decimals === 0)
+- `usePnLCalculator`: 24h profit/loss calculation using historical SOL prices
+- `useWalletProfile`: Profile management with auto-prompt for new wallets
+
+**UI Components**:
+- `RightSidebar`: Wallet connection UI, balance display, PnL, top holdings
+- `UsernameDialog`: Profile creation with username validation (3-20 chars, alphanumeric + underscore)
+  - Auto-prompt for new wallet connections (dismissible)
+  - Manual reopen via PROFILE button
+  - Cache invalidation after profile creation
+
+### Features
+
+1. **Wallet Connection**:
+   - Detects Phantom/Solflare wallets via window.solana
+   - Auto-reconnect on page reload
+   - Late wallet injection handling (polls for provider)
+   - Proper cleanup of event listeners
+
+2. **Real-time Blockchain Data**:
+   - Native SOL balance via Solana RPC getBalance
+   - Token holdings via getTokenAccountsByOwner (SPL + Token-2022)
+   - USD conversion using Binance SOL price
+   - 30-60 second polling intervals for balance updates
+
+3. **Portfolio Analysis**:
+   - Top 3 holdings ranked by USD value
+   - Jupiter Price API for accurate token pricing
+   - Per-mint balance aggregation
+   - Percentage distribution visualization
+
+4. **24h PnL Calculation**:
+   - Uses historical SOL price from chart data
+   - Approximates other tokens as constant (MVP limitation)
+   - Shows percentage change with color coding (green/red)
+
+5. **User Profiles**:
+   - Custom usernames for wallet addresses
+   - Profile persistence in backend storage
+   - Auto-prompt on first wallet connection
+   - Username uniqueness validation
+
+### Manual Testing Instructions
+
+**Prerequisites**:
+- Install Phantom or Solflare wallet extension
+- Have a Solana wallet with some SOL/tokens for testing
+
+**Test Flow**:
+1. **Wallet Connection**:
+   - Open the dashboard
+   - Click "CONNECT WALLET" button in RightSidebar
+   - Approve connection in wallet popup
+   - Verify wallet address displays (truncated: XXXX...XXXX)
+
+2. **Profile Creation** (first-time wallets):
+   - Username dialog should auto-appear
+   - Enter a custom username (3-20 characters, alphanumeric + underscore)
+   - Click "CREATE PROFILE"
+   - Verify username displays instead of wallet address
+   - Verify "Elite Member" status shows
+
+3. **Balance Display**:
+   - Verify SOL balance displays in USD
+   - Check for loading spinner during fetch
+   - Verify balance updates periodically (30s)
+
+4. **Portfolio Holdings**:
+   - Verify "TOP HOLDINGS" card shows when connected
+   - Check top 3 tokens by USD value display
+   - Verify percentage bars and USD values
+   - Verify total portfolio value at bottom
+
+5. **24h PnL**:
+   - Check PnL percentage displays
+   - Verify color: green for positive, red for negative
+   - Verify loading spinner during calculation
+
+6. **Profile Management**:
+   - Click "PROFILE" button to reopen username dialog
+   - Dismiss dialog and verify it doesn't reappear
+   - Reconnect wallet and verify profile loads automatically
+
+7. **Disconnect**:
+   - Click "DISCONNECT" button
+   - Verify UI returns to "CONNECT WALLET" state
+   - Verify holdings and balance clear
+
+**Known Limitations**:
+- PnL calculation only uses SOL historical prices (other tokens assumed constant)
+- Token symbols show as truncated mint addresses (except SOL)
+- Phantom/Solflare extension required (no WalletConnect yet)
+- Mainnet Solana RPC endpoint (may have rate limits)
