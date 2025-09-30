@@ -3,10 +3,20 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertWalletProfileSchema } from "@shared/schema";
 
+const CRYPTOCOMPARE_BASE_URL = 'https://min-api.cryptocompare.com/data';
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const FEAR_GREED_URL = 'https://api.alternative.me/fng/';
 
-// Map trading symbols to CoinGecko IDs
+// Map trading symbols to CryptoCompare symbols (primary data source)
+const SYMBOL_TO_CRYPTOCOMPARE: { [key: string]: string | null } = {
+  'BTC/USD': 'BTC',
+  'ETH/USD': 'ETH',
+  'SOL/USD': 'SOL',
+  'PUMP/USD': null, // Not available on CryptoCompare
+  'ASTER/USD': null  // Not available on CryptoCompare
+};
+
+// Map trading symbols to CoinGecko IDs (fallback)
 const SYMBOL_TO_COINGECKO_ID: { [key: string]: string } = {
   'BTC/USD': 'bitcoin',
   'ETH/USD': 'ethereum',
@@ -16,12 +26,40 @@ const SYMBOL_TO_COINGECKO_ID: { [key: string]: string } = {
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Proxy endpoint for CoinGecko price data (real-time)
+  // Proxy endpoint for crypto price data (uses CryptoCompare, fallback to CoinGecko)
   app.get('/api/crypto/price', async (req, res) => {
     try {
       const symbol = req.query.symbol as string || 'SOL/USD';
-      const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
+      const cryptoSymbol = SYMBOL_TO_CRYPTOCOMPARE[symbol];
       
+      // Try CryptoCompare first if symbol is available
+      if (cryptoSymbol) {
+        try {
+          const response = await fetch(
+            `${CRYPTOCOMPARE_BASE_URL}/pricemultifull?fsyms=${cryptoSymbol}&tsyms=USD`
+          );
+          
+          if (response.ok) {
+            const data = await response.json();
+            const coinData = data.RAW?.[cryptoSymbol]?.USD;
+            
+            if (coinData) {
+              return res.json({
+                current_price: coinData.PRICE,
+                price_change_24h: coinData.CHANGE24HOUR,
+                price_change_percentage_24h: coinData.CHANGEPCT24HOUR,
+                total_volume: coinData.VOLUME24HOURTO,
+                market_cap: coinData.MKTCAP,
+              });
+            }
+          }
+        } catch (cryptoCompareError) {
+          console.warn(`[Price] CryptoCompare error for ${symbol}, trying CoinGecko:`, cryptoCompareError);
+        }
+      }
+      
+      // Fallback to CoinGecko for all symbols
+      const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
       if (!coinId) {
         console.warn(`[Price] Unmapped symbol requested: ${symbol}`);
         return res.status(400).json({ error: `Symbol ${symbol} is not supported` });
@@ -32,7 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       if (!response.ok) {
-        throw new Error('Failed to fetch price data');
+        throw new Error('Failed to fetch price data from CoinGecko');
       }
       
       const data = await response.json();
@@ -52,27 +90,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error('[Price] Error fetching price data:', error);
-      // Only use fallback for network errors, not bad symbols
-      res.status(500).json({
-        error: 'Failed to fetch price data',
-        fallback: {
-          current_price: 199.20,
-          price_change_24h: -3.27,
-          price_change_percentage_24h: -1.64,
-          total_volume: 3430000000,
-          market_cap: 108290000000,
-        }
-      });
+      res.status(500).json({ error: 'Failed to fetch price data' });
     }
   });
 
-  // Proxy endpoint for CoinGecko market chart (candlestick-like data)
+  // Proxy endpoint for crypto chart data (uses CryptoCompare histohour, fallback to CoinGecko)
   app.get('/api/crypto/chart', async (req, res) => {
     try {
       const days = req.query.days as string || '1';
       const symbol = req.query.symbol as string || 'SOL/USD';
-      const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
+      const cryptoSymbol = SYMBOL_TO_CRYPTOCOMPARE[symbol];
       
+      // Try CryptoCompare first if symbol is available
+      if (cryptoSymbol) {
+        try {
+          // Map days to CryptoCompare limits and aggregate
+          let endpoint = 'histominute';
+          let aggregate = 5; // 5-minute candles
+          let limit = 288; // 24 hours of 5min candles
+          
+          if (days === '7') {
+            endpoint = 'histohour';
+            aggregate = 1;
+            limit = 168; // 7 days of 1h candles
+          } else if (days === '30') {
+            endpoint = 'histohour';
+            aggregate = 4;
+            limit = 180; // 30 days of 4h candles
+          } else if (days === '90') {
+            endpoint = 'histoday';
+            aggregate = 1;
+            limit = 90; // 90 days
+          }
+          
+          const cryptoCompareUrl = `${CRYPTOCOMPARE_BASE_URL}/${endpoint}?fsym=${cryptoSymbol}&tsym=USD&limit=${limit}&aggregate=${aggregate}`;
+          console.log(`[Chart] Trying CryptoCompare: ${cryptoCompareUrl}`);
+          
+          const response = await fetch(cryptoCompareUrl);
+          
+          if (response.ok) {
+            const result = await response.json();
+            
+            if (result.Response === 'Success' && result.Data) {
+              const candles = result.Data.map((candle: any) => ({
+                timestamp: candle.time * 1000, // Convert to milliseconds
+                open: candle.open,
+                high: candle.high,
+                low: candle.low,
+                close: candle.close,
+              }));
+              console.log(`[Chart] CryptoCompare success for ${symbol}, returning ${candles.length} candles`);
+              return res.json(candles);
+            }
+          } else {
+            console.warn(`[Chart] CryptoCompare returned ${response.status} for ${symbol}`);
+          }
+        } catch (cryptoCompareError) {
+          console.warn(`[Chart] CryptoCompare error for ${symbol}, trying CoinGecko:`, cryptoCompareError);
+        }
+      }
+      
+      // Fallback to CoinGecko
+      const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
       if (!coinId) {
         console.warn(`[Chart] Unmapped symbol requested: ${symbol}`);
         return res.status(400).json({ error: `Symbol ${symbol} is not supported` });
@@ -84,15 +163,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!response.ok) {
         console.error(`[Chart] CoinGecko API error for ${coinId} (symbol: ${symbol}): ${response.status}`);
-        throw new Error('Failed to fetch chart data');
+        throw new Error('Failed to fetch chart data from CoinGecko');
       }
       
       const data = await response.json();
-      
-      // Convert CoinGecko market chart data to candlestick format
-      // Each price point is [timestamp, price]
-      // We'll group them into OHLC candles
-      const candles = [];
       const prices = data.prices || [];
       
       if (!prices || prices.length === 0) {
@@ -100,45 +174,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(502).json({ error: `No chart data available for ${symbol}` });
       }
       
-      if (days === '1') {
-        // For 1 day, group into 5-minute candles
-        const interval = 5 * 60 * 1000; // 5 minutes
-        for (let i = 0; i < prices.length; i += 5) {
-          const group = prices.slice(i, Math.min(i + 5, prices.length));
-          if (group.length > 0) {
-            const open = group[0][1];
-            const close = group[group.length - 1][1];
-            const high = Math.max(...group.map((p: any[]) => p[1]));
-            const low = Math.min(...group.map((p: any[]) => p[1]));
-            
-            candles.push({
-              timestamp: group[0][0],
-              open,
-              high,
-              low,
-              close,
-            });
-          }
-        }
-      } else {
-        // For longer periods, group into hourly candles
-        const interval = 60 * 60 * 1000; // 1 hour
-        for (let i = 0; i < prices.length; i += 4) {
-          const group = prices.slice(i, Math.min(i + 4, prices.length));
-          if (group.length > 0) {
-            const open = group[0][1];
-            const close = group[group.length - 1][1];
-            const high = Math.max(...group.map((p: any[]) => p[1]));
-            const low = Math.min(...group.map((p: any[]) => p[1]));
-            
-            candles.push({
-              timestamp: group[0][0],
-              open,
-              high,
-              low,
-              close,
-            });
-          }
+      // Convert CoinGecko prices to candlestick format
+      const candles = [];
+      const groupSize = days === '1' ? 5 : 4;
+      
+      for (let i = 0; i < prices.length; i += groupSize) {
+        const group = prices.slice(i, Math.min(i + groupSize, prices.length));
+        if (group.length > 0) {
+          const open = group[0][1];
+          const close = group[group.length - 1][1];
+          const high = Math.max(...group.map((p: any[]) => p[1]));
+          const low = Math.min(...group.map((p: any[]) => p[1]));
+          
+          candles.push({
+            timestamp: group[0][0],
+            open,
+            high,
+            low,
+            close,
+          });
         }
       }
       
