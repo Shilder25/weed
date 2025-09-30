@@ -4,15 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
-import { Trophy, MessageSquare, TrendingUp, User } from "lucide-react";
+import { Trophy, MessageSquare, Wallet, User, LogOut, Loader2 } from "lucide-react";
 import cyberAvatar from "@assets/generated_images/Cyberpunk_trader_avatar_9c40e50f.png";
+import { useWallet } from "@/hooks/useWallet";
+import { useWalletBalance } from "@/hooks/useWalletBalance";
+import { usePortfolioAnalyzer } from "@/hooks/usePortfolioAnalyzer";
+import { usePnLCalculator } from "@/hooks/usePnLCalculator";
 
 export default function RightSidebar() {
-  const [portfolioValues] = useState([
-    { name: 'BTC', value: 65, color: 'hsl(var(--chart-1))' },
-    { name: 'ETH', value: 25, color: 'hsl(var(--chart-2))' },
-    { name: 'SOL', value: 10, color: 'hsl(var(--chart-3))' },
-  ]);
+  const { walletAddress, connected, connecting, connect, disconnect } = useWallet();
+  const { sol, usd, isLoading: balanceLoading } = useWalletBalance(walletAddress);
+  const { topHoldings, isLoading: portfolioLoading } = usePortfolioAnalyzer(walletAddress);
+  const { pnlAmount, pnlPercentage, isLoading: pnlLoading } = usePnLCalculator(topHoldings);
 
   const [topTraders] = useState([
     { rank: 1, name: 'CyberTrader_X', profit: '+234.5%', avatar: '🤖' },
@@ -37,6 +40,21 @@ export default function RightSidebar() {
     console.log(`Social interaction with feed ${feedId}`);
   };
 
+  const formatWalletAddress = (address: string) => {
+    return `${address.slice(0, 4)}...${address.slice(-4)}`;
+  };
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  };
+
+  const totalPortfolioValue = topHoldings.reduce((sum, h) => sum + h.usdValue, 0);
+
   return (
     <aside className="w-full h-full bg-sidebar cyber-border p-4 space-y-4 cyber-scrollbar overflow-y-auto">
       {/* User Profile Card */}
@@ -46,50 +64,139 @@ export default function RightSidebar() {
             <AvatarImage src={cyberAvatar} alt="User Avatar" />
             <AvatarFallback>CX</AvatarFallback>
           </Avatar>
-          <h3 className="font-cyber text-lg cyber-glow">CYBER_TRADER_01</h3>
-          <p className="text-sm font-mono text-muted-foreground mb-3">Elite Member</p>
-          <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-            <div className="text-center">
-              <div className="text-cyber-gold font-cyber">$47.2K</div>
-              <div className="text-muted-foreground">Balance</div>
-            </div>
-            <div className="text-center">
-              <div className="text-cyber-success font-cyber">+23.4%</div>
-              <div className="text-muted-foreground">P&L</div>
-            </div>
-          </div>
-          <Button 
-            size="sm" 
-            variant="outline" 
-            className="mt-3 w-full font-mono"
-            onClick={handleProfileEdit}
-            data-testid="button-edit-profile"
-          >
-            <User className="w-3 h-3 mr-1" />
-            EDIT PROFILE
-          </Button>
+          {!connected ? (
+            <>
+              <h3 className="font-cyber text-lg cyber-glow mb-2">CONNECT WALLET</h3>
+              <p className="text-sm font-mono text-muted-foreground mb-3">
+                Link your Solana wallet
+              </p>
+              <Button 
+                size="sm" 
+                variant="default" 
+                className="w-full font-mono"
+                onClick={connect}
+                disabled={connecting}
+                data-testid="button-connect-wallet"
+              >
+                {connecting ? (
+                  <>
+                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                    CONNECTING...
+                  </>
+                ) : (
+                  <>
+                    <Wallet className="w-3 h-3 mr-1" />
+                    CONNECT WALLET
+                  </>
+                )}
+              </Button>
+            </>
+          ) : (
+            <>
+              <h3 className="font-cyber text-lg cyber-glow" data-testid="text-wallet-address">
+                {walletAddress ? formatWalletAddress(walletAddress) : 'CYBER_TRADER'}
+              </h3>
+              <p className="text-sm font-mono text-muted-foreground mb-3">Connected</p>
+              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                <div className="text-center">
+                  {balanceLoading ? (
+                    <div className="text-cyber-gold font-cyber">
+                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                    </div>
+                  ) : (
+                    <div className="text-cyber-gold font-cyber" data-testid="text-balance-usd">
+                      {formatCurrency(usd)}
+                    </div>
+                  )}
+                  <div className="text-muted-foreground">Balance</div>
+                </div>
+                <div className="text-center">
+                  {pnlLoading ? (
+                    <div className="text-cyber-success font-cyber">
+                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                    </div>
+                  ) : (
+                    <div 
+                      className={`font-cyber ${pnlPercentage >= 0 ? 'text-cyber-success' : 'text-cyber-error'}`}
+                      data-testid="text-pnl-percentage"
+                    >
+                      {pnlPercentage >= 0 ? '+' : ''}{pnlPercentage.toFixed(2)}%
+                    </div>
+                  )}
+                  <div className="text-muted-foreground">24h P&L</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="font-mono"
+                  onClick={handleProfileEdit}
+                  data-testid="button-edit-profile"
+                >
+                  <User className="w-3 h-3 mr-1" />
+                  PROFILE
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="font-mono"
+                  onClick={disconnect}
+                  data-testid="button-disconnect-wallet"
+                >
+                  <LogOut className="w-3 h-3 mr-1" />
+                  DISCONNECT
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </Card>
 
-      {/* Portfolio Pie Chart */}
-      <Card className="p-4 cyber-border">
-        <h2 className="text-lg font-cyber cyber-glow mb-4">PORTFOLIO</h2>
-        <div className="space-y-3">
-          {portfolioValues.map((item, index) => (
-            <div key={index} className="space-y-1">
-              <div className="flex justify-between text-sm font-mono">
-                <span>{item.name}</span>
-                <span>{item.value}%</span>
-              </div>
-              <Progress value={item.value} className="h-2" />
+      {/* Portfolio Holdings */}
+      {connected && (
+        <Card className="p-4 cyber-border">
+          <h2 className="text-lg font-cyber cyber-glow mb-4">TOP HOLDINGS</h2>
+          {portfolioLoading ? (
+            <div className="text-center py-8">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
             </div>
-          ))}
-        </div>
-        <div className="mt-4 text-center">
-          <div className="text-2xl font-cyber cyber-glow">$47.2K</div>
-          <div className="text-xs font-mono text-muted-foreground">Total Value</div>
-        </div>
-      </Card>
+          ) : topHoldings.length === 0 ? (
+            <div className="text-center py-8 text-sm font-mono text-muted-foreground">
+              No holdings found
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3">
+                {topHoldings.map((holding, index) => {
+                  const percentage = totalPortfolioValue > 0 
+                    ? (holding.usdValue / totalPortfolioValue) * 100 
+                    : 0;
+                  return (
+                    <div key={holding.mint} className="space-y-1" data-testid={`holding-${index}`}>
+                      <div className="flex justify-between text-sm font-mono">
+                        <span>{holding.symbol}</span>
+                        <span>{percentage.toFixed(1)}%</span>
+                      </div>
+                      <Progress value={percentage} className="h-2" />
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>{holding.balance.toFixed(4)}</span>
+                        <span>{formatCurrency(holding.usdValue)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-4 text-center">
+                <div className="text-2xl font-cyber cyber-glow" data-testid="text-total-portfolio-value">
+                  {formatCurrency(totalPortfolioValue)}
+                </div>
+                <div className="text-xs font-mono text-muted-foreground">Total Value</div>
+              </div>
+            </>
+          )}
+        </Card>
+      )}
 
       {/* Top Traders Leaderboard */}
       <Card className="p-4 cyber-border">
