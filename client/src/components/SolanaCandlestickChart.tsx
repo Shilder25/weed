@@ -13,7 +13,7 @@ import { CandlestickController, CandlestickElement, OhlcController, OhlcElement 
 import 'chartjs-adapter-date-fns';
 import { getRealTimeCandles, type CandlestickData } from '@/lib/cryptoApi';
 import { useTradingSymbol } from '@/contexts/TradingSymbolContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 
 ChartJS.register(
   TimeScale,
@@ -34,7 +34,7 @@ export default function SolanaCandlestickChart() {
   const { selectedSymbol } = useTradingSymbol();
 
   const { data: candleData, isLoading, error } = useQuery({
-    queryKey: ['real-time-candles', selectedSymbol, selectedTimeframe],
+    queryKey: ['real-time-candles', selectedTimeframe],
     queryFn: () => getRealTimeCandles(selectedTimeframe),
     refetchInterval: selectedTimeframe === '1h' || selectedTimeframe === '1m' || selectedTimeframe === '5m' ? 10000 : 30000,
   });
@@ -67,7 +67,9 @@ export default function SolanaCandlestickChart() {
         },
         title: {
           display: true,
-          text: `${selectedSymbol} Candlestick Chart`,
+          text: isUnsupportedSymbol 
+            ? `SOL/USD Candlestick Chart (reference for ${selectedSymbol})`
+            : `${selectedSymbol} Candlestick Chart`,
           color: '#00d4ff',
           font: {
             family: 'Orbitron',
@@ -139,7 +141,7 @@ export default function SolanaCandlestickChart() {
       type: 'candlestick',
       data: {
         datasets: [{
-          label: selectedSymbol,
+          label: isUnsupportedSymbol ? `SOL/USD (reference)` : selectedSymbol,
           data: chartData,
           borderColor: '#00d4ff',
           backgroundColor: 'rgba(0, 212, 255, 0.1)',
@@ -155,7 +157,7 @@ export default function SolanaCandlestickChart() {
         chartInstanceRef.current = null;
       }
     };
-  }, [candleData, selectedTimeframe, selectedSymbol]);
+  }, [candleData, selectedTimeframe, selectedSymbol, isUnsupportedSymbol]);
 
   const timeframes = [
     { label: '1m', value: '1m' },
@@ -168,6 +170,9 @@ export default function SolanaCandlestickChart() {
     { label: '30D', value: '30D' },
     { label: '90D', value: '90D' },
   ];
+
+  // Show warning for unsupported symbols
+  const isUnsupportedSymbol = selectedSymbol !== 'SOL/USD';
 
   if (error) {
     return (
@@ -182,6 +187,16 @@ export default function SolanaCandlestickChart() {
 
   return (
     <div className="space-y-4">
+      {/* Warning for unsupported symbols */}
+      {isUnsupportedSymbol && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 flex items-center justify-center gap-2" data-testid="unsupported-symbol-warning">
+          <AlertTriangle className="w-4 h-4 text-amber-500" />
+          <p className="text-amber-500 font-mono text-sm">
+            Data limited to SOL/USD - Showing SOL chart for reference
+          </p>
+        </div>
+      )}
+
       {/* Timeframe Selector */}
       <div className="flex justify-center flex-wrap gap-2">
         {timeframes.map((tf) => (
@@ -206,7 +221,9 @@ export default function SolanaCandlestickChart() {
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
               <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto mb-2" />
-              <p className="text-sm font-mono text-muted-foreground">Loading {selectedSymbol} data...</p>
+              <p className="text-sm font-mono text-muted-foreground">
+                Loading {isUnsupportedSymbol ? 'SOL/USD (reference)' : selectedSymbol} data...
+              </p>
             </div>
           </div>
         ) : (

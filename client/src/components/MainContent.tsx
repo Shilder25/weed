@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, TrendingDown, ArrowUp, ArrowDown } from "lucide-react";
+import { TrendingUp, TrendingDown, ArrowUp, ArrowDown, AlertTriangle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getRealTimeSOLPrice, getFearGreedIndex } from "@/lib/cryptoApi";
 import { useLivePrice } from "@/hooks/useLivePrice";
@@ -21,6 +21,9 @@ export default function MainContent() {
 
   // Real-time price from WebSocket (only for SOL/USD)
   const livePrice = useLivePrice();
+
+  // Check if symbol is supported
+  const isUnsupportedSymbol = selectedSymbol !== 'SOL/USD';
 
   // Fetch real-time price data for 24h stats
   const { data: priceData, isLoading } = useQuery({
@@ -67,6 +70,16 @@ export default function MainContent() {
         {/* Real Solana Candlestick Chart */}
         <SolanaCandlestickChart />
 
+        {/* Warning for unsupported symbols */}
+        {isUnsupportedSymbol && (
+          <div className="mb-4 bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 flex items-center justify-center gap-2" data-testid="price-unsupported-warning">
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <p className="text-amber-500 font-mono text-sm">
+              Price data limited to SOL/USD - Displaying SOL stats for reference
+            </p>
+          </div>
+        )}
+
         {/* Price Display - LIVE */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <Card className="p-4 text-center cyber-border relative">
@@ -75,7 +88,9 @@ export default function MainContent() {
               ${selectedSymbol === 'SOL/USD' && livePrice ? livePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 
                 (priceData?.current_price ? priceData.current_price.toLocaleString('en-US', { minimumFractionDigits: 2 }) : '...')}
             </div>
-            <div className="text-sm font-mono text-muted-foreground">{selectedSymbol}</div>
+            <div className="text-sm font-mono text-muted-foreground">
+              {isUnsupportedSymbol ? 'SOL/USD (reference)' : selectedSymbol}
+            </div>
           </Card>
           <Card className="p-4 text-center cyber-border">
             <div className={`text-2xl font-cyber ${(priceData?.price_change_percentage_24h || 0) >= 0 ? 'text-cyber-success' : 'text-cyber-danger'}`} data-testid="text-24h-change">
