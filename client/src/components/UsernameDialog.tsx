@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -53,6 +54,13 @@ export function UsernameDialog({ open, onOpenChange, walletAddress, currentUsern
       username: currentUsername || "",
     },
   });
+
+  // Sync form when dialog opens or username changes
+  useEffect(() => {
+    if (open) {
+      form.reset({ username: currentUsername || "" });
+    }
+  }, [open, currentUsername, form]);
 
   const createProfileMutation = useMutation({
     mutationFn: async (data: UsernameFormData) => {

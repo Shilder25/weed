@@ -18,7 +18,7 @@ export default function RightSidebar() {
   const { sol, usd, isLoading: balanceLoading } = useWalletBalance(walletAddress);
   const { topHoldings, isLoading: portfolioLoading } = usePortfolioAnalyzer(walletAddress);
   const { pnlAmount, pnlPercentage, isLoading: pnlLoading } = usePnLCalculator(topHoldings);
-  const { profile, needsProfile, error: profileError } = useWalletProfile(walletAddress);
+  const { profile, hasProfile, needsProfile, isLoading: profileLoading, error: profileError } = useWalletProfile(walletAddress);
 
   const [showUsernameDialog, setShowUsernameDialog] = useState(false);
   const [dismissedAutoPrompt, setDismissedAutoPrompt] = useState<string | null>(null);
@@ -158,6 +158,7 @@ export default function RightSidebar() {
                   variant="outline" 
                   className="font-mono"
                   onClick={handleProfileEdit}
+                  disabled={profileLoading}
                   data-testid="button-edit-profile"
                 >
                   <User className="w-3 h-3 mr-1" />
@@ -254,7 +255,7 @@ export default function RightSidebar() {
           onOpenChange={handleDialogOpenChange}
           walletAddress={walletAddress}
           currentUsername={profile?.username}
-          isEditing={!needsProfile}
+          isEditing={hasProfile}
           onSuccess={handleProfileCreated}
         />
       )}
