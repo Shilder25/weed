@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Activity, TrendingUp, Zap, Settings, User, BarChart3 } from "lucide-react";
+import { Activity, TrendingUp, Zap, Settings, User, BarChart3, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getMarketPrices } from "@/lib/cryptoApi";
 import cryptoMeme1 from "@assets/generated_images/Crypto_meme_placeholder_b0373b09.png";
@@ -50,26 +50,18 @@ export default function LeftSidebar() {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
             return (
-              <div key={item.id} className="relative">
-                <Button
-                  variant={isActive ? "default" : "ghost"}
-                  className={`w-full justify-start font-mono text-xs ${isActive ? 'cyber-glow' : ''} ${!item.available ? 'opacity-40 cursor-not-allowed' : ''}`}
-                  onClick={() => handleNavClick(item.id, item.available)}
-                  disabled={!item.available}
-                  data-testid={`nav-${item.id}`}
-                >
-                  <Icon className="w-4 h-4 mr-2" />
-                  {item.label}
-                </Button>
-                {!item.available && (
-                  <Badge 
-                    variant="outline" 
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0 h-5 bg-muted/50 pointer-events-none"
-                  >
-                    SOON
-                  </Badge>
-                )}
-              </div>
+              <Button
+                key={item.id}
+                variant={isActive ? "default" : "ghost"}
+                className={`w-full justify-start font-mono text-xs ${isActive ? 'cyber-glow' : ''} ${!item.available ? 'opacity-40 cursor-not-allowed' : ''}`}
+                onClick={() => handleNavClick(item.id, item.available)}
+                disabled={!item.available}
+                data-testid={`nav-${item.id}`}
+              >
+                <Icon className="w-4 h-4 mr-2" />
+                {item.label}
+                {!item.available && <Lock className="w-3 h-3 ml-auto" />}
+              </Button>
             );
           })}
         </div>
