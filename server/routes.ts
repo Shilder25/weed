@@ -29,7 +29,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         market_cap: solanaData.usd_market_cap || 0,
       });
     } catch (error) {
-      console.error('Error fetching price:', error);
       // Return fallback data with current real Solana price (as of Sep 30, 2025)
       res.json({
         current_price: 199.20,
@@ -106,7 +105,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(candles);
     } catch (error) {
-      console.error('Error fetching chart data:', error);
       // Return fallback candlestick data with current real Solana price
       const fallbackCandles = [];
       let price = 199.20; // Current real Solana price (Sep 30, 2025)
@@ -156,7 +154,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: parseInt(latest.timestamp) * 1000,
       });
     } catch (error) {
-      console.error('Error fetching Fear & Greed Index:', error);
       res.status(500).json({ error: 'Failed to fetch Fear & Greed data' });
     }
   });
@@ -204,7 +201,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(marketData);
     } catch (error) {
-      console.error('Error fetching market prices:', error);
       // Return fallback data with current real prices (as of Sep 30, 2025)
       res.json([
         { symbol: 'BTC/USD', price: 114082, change: 3.55 },

@@ -198,8 +198,8 @@ export function usePortfolioAnalyzer(walletAddress: string | null): PortfolioAna
 
     return () => {
       isMounted = false;
-      abortController.abort();
       clearInterval(intervalId);
+      abortController.abort();
     };
   }, [walletAddress, solPrice]);
 
