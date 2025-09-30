@@ -212,6 +212,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Solana RPC Proxy - Required because public RPC blocks browser requests
+  app.post('/api/solana-rpc-proxy', async (req, res) => {
+    try {
+      console.log('[Solana RPC Proxy] Received request:', req.body);
+      
+      const response = await fetch('https://api.mainnet-beta.solana.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(req.body),
+      });
+      
+      const data = await response.json();
+      console.log('[Solana RPC Proxy] Sending response:', data);
+      
+      res.setHeader('Content-Type', 'application/json');
+      res.json(data);
+    } catch (error) {
+      console.error('[Solana RPC Proxy] Error:', error);
+      res.status(500).json({ 
+        jsonrpc: '2.0', 
+        error: { code: -32603, message: 'Internal error' }, 
+        id: req.body.id 
+      });
+    }
+  });
+
+  // Jupiter Price API Proxy - Required because Jupiter blocks browser CORS requests
+  app.get('/api/jupiter-price-proxy', async (req, res) => {
+    try {
+      const ids = req.query.ids as string;
+      if (!ids) {
+        return res.status(400).json({ error: 'Missing ids parameter' });
+      }
+
+      const response = await fetch(
+        `https://price.jup.ag/v6/price?ids=${encodeURIComponent(ids)}`
+      );
+
+      if (!response.ok) {
+        throw new Error(`Jupiter API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      res.json(data);
+    } catch (error) {
+      console.error('[Jupiter Price Proxy] Error:', error);
+      res.status(500).json({ error: 'Failed to fetch prices from Jupiter' });
+    }
+  });
+
   // Wallet Profile API Routes
   // NOTE: Production requires Solana signature verification to prove wallet ownership
   // on all write operations (POST/PUT/DELETE) to prevent unauthorized access

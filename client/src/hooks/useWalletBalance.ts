@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-const SOLANA_RPC_ENDPOINT = 'https://api.mainnet-beta.solana.com';
+// Using backend proxy to bypass CORS restrictions
+const SOLANA_RPC_ENDPOINT = '/api/solana-rpc-proxy';
 const LAMPORTS_PER_SOL = 1_000_000_000;
 
 interface PriceData {
@@ -53,6 +54,10 @@ export function useWalletBalance(walletAddress: string | null): WalletBalanceDat
           }),
         });
 
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
         const data = await response.json();
         
         if (data.error) {
@@ -66,6 +71,7 @@ export function useWalletBalance(walletAddress: string | null): WalletBalanceDat
           setSol(solBalance);
         }
       } catch (err) {
+        console.error('[useWalletBalance] Error fetching balance:', err);
         if (isMounted) {
           setError(err as Error);
           setSol(0);

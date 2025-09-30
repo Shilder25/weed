@@ -101,6 +101,21 @@ The application integrates with Solana wallets (Phantom, Solflare) to provide pe
 
 ### Architecture
 
+**Backend - Solana RPC Proxy**:
+- Critical proxy endpoint at `/api/solana-rpc-proxy` to bypass browser CORS restrictions
+- Public Solana RPC endpoints (api.mainnet-beta.solana.com) block browser requests with 403 errors
+- Backend acts as intermediary: browser → Express proxy → Solana RPC → browser
+- Handles all JSON-RPC methods: getBalance, getTokenAccountsByOwner, etc.
+- Note: May encounter 429 rate limiting errors from public RPC (normal behavior)
+- Implementation: POST handler forwards requests to https://api.mainnet-beta.solana.com
+
+**Backend - Jupiter Price API Proxy**:
+- Proxy endpoint at `/api/jupiter-price-proxy` to bypass browser CORS restrictions
+- Jupiter Price API (price.jup.ag) blocks direct browser requests with CORS errors
+- Backend forwards GET requests with mint addresses to Jupiter API
+- Returns token price data to frontend
+- Implementation: GET handler forwards to https://price.jup.ag/v6/price
+
 **Backend - Wallet Profiles**:
 - Wallet profile schema with walletAddress (unique), username (unique), timestamps
 - REST API routes:

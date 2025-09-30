@@ -39,21 +39,19 @@ export default function RightSidebar() {
   ]);
 
   const handleProfileEdit = () => {
+    setDismissedAutoPrompt(null);
     setShowUsernameDialog(true);
   };
 
   const handleProfileCreated = () => {
-    setDismissedAutoPrompt(null);
     setShowUsernameDialog(false);
   };
 
   const handleDialogOpenChange = (open: boolean) => {
-    if (!open) {
-      if (needsProfile && !showUsernameDialog) {
-        setDismissedAutoPrompt(walletAddress);
-      }
-      setShowUsernameDialog(false);
+    if (!open && !showUsernameDialog) {
+      setDismissedAutoPrompt(walletAddress);
     }
+    setShowUsernameDialog(open);
   };
 
   const shouldShowDialog = walletAddress && !profileError && (

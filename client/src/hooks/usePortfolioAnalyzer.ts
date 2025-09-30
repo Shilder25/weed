@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-const SOLANA_RPC_ENDPOINT = 'https://api.mainnet-beta.solana.com';
+// Using backend proxy to bypass CORS restrictions
+const SOLANA_RPC_ENDPOINT = '/api/solana-rpc-proxy';
 const TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const TOKEN_2022_PROGRAM_ID = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -103,6 +104,7 @@ export function usePortfolioAnalyzer(walletAddress: string | null): PortfolioAna
         const balancesByMint = new Map<string, { balance: number; decimals: number }>();
 
         const solBalance = (solBalanceData.result?.value || 0) / LAMPORTS_PER_SOL;
+        
         if (solBalance > 0) {
           balancesByMint.set(SOL_MINT, { balance: solBalance, decimals: 9 });
         }
@@ -137,18 +139,20 @@ export function usePortfolioAnalyzer(walletAddress: string | null): PortfolioAna
         if (mints.length > 0) {
           try {
             const priceRes = await fetch(
-              `https://price.jup.ag/v6/price?ids=${mints.join(',')}`,
+              `/api/jupiter-price-proxy?ids=${mints.join(',')}`,
               { signal: abortController.signal }
             );
-            const priceData = await priceRes.json();
-
-            if (priceData.data) {
-              for (const [mint, info] of Object.entries(priceData.data) as [string, any][]) {
-                priceMap.set(mint, info.price || 0);
+            
+            if (priceRes.ok) {
+              const priceData = await priceRes.json();
+              if (priceData.data) {
+                for (const [mint, info] of Object.entries(priceData.data) as [string, any][]) {
+                  priceMap.set(mint, info.price || 0);
+                }
               }
             }
           } catch (priceErr) {
-            console.warn('Failed to fetch token prices from Jupiter:', priceErr);
+            // Silent failure - prices will be 0 for tokens without pricing
           }
         }
 
