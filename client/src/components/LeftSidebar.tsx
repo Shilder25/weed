@@ -15,11 +15,11 @@ export default function LeftSidebar() {
   const memes = [cryptoMeme1, cryptoMeme2];
 
   const navItems = [
-    { id: 'trading', label: 'TRADING', icon: TrendingUp },
-    { id: 'portfolio', label: 'PORTFOLIO', icon: BarChart3 },
-    { id: 'analytics', label: 'ANALYTICS', icon: Activity },
-    { id: 'profile', label: 'PROFILE', icon: User },
-    { id: 'settings', label: 'SETTINGS', icon: Settings },
+    { id: 'trading', label: 'TRADING', icon: TrendingUp, available: true },
+    { id: 'portfolio', label: 'PORTFOLIO', icon: BarChart3, available: false },
+    { id: 'analytics', label: 'ANALYTICS', icon: Activity, available: false },
+    { id: 'profile', label: 'PROFILE', icon: User, available: false },
+    { id: 'settings', label: 'SETTINGS', icon: Settings, available: false },
   ];
 
   // Fetch real-time market prices
@@ -29,7 +29,8 @@ export default function LeftSidebar() {
     refetchInterval: 10000, // Refresh every 10 seconds
   });
 
-  const handleNavClick = (navId: string) => {
+  const handleNavClick = (navId: string, available: boolean) => {
+    if (!available) return;
     setActiveNav(navId);
     console.log(`Navigation clicked: ${navId}`);
   };
@@ -49,16 +50,26 @@ export default function LeftSidebar() {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
             return (
-              <Button
-                key={item.id}
-                variant={isActive ? "default" : "ghost"}
-                className={`w-full justify-start font-mono text-xs ${isActive ? 'cyber-glow' : ''}`}
-                onClick={() => handleNavClick(item.id)}
-                data-testid={`nav-${item.id}`}
-              >
-                <Icon className="w-4 h-4 mr-2" />
-                {item.label}
-              </Button>
+              <div key={item.id} className="relative">
+                <Button
+                  variant={isActive ? "default" : "ghost"}
+                  className={`w-full justify-start font-mono text-xs ${isActive ? 'cyber-glow' : ''} ${!item.available ? 'opacity-40 cursor-not-allowed' : ''}`}
+                  onClick={() => handleNavClick(item.id, item.available)}
+                  disabled={!item.available}
+                  data-testid={`nav-${item.id}`}
+                >
+                  <Icon className="w-4 h-4 mr-2" />
+                  {item.label}
+                </Button>
+                {!item.available && (
+                  <Badge 
+                    variant="outline" 
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0 h-5 bg-muted/50 pointer-events-none"
+                  >
+                    SOON
+                  </Badge>
+                )}
+              </div>
             );
           })}
         </div>
