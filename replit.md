@@ -45,19 +45,23 @@ Preferred communication style: Simple, everyday language.
 ### Trading Symbol Selection
 
 - **Context**: `TradingSymbolContext` manages the globally selected trading symbol.
-- **Backend Data Sourcing**:
-    - **Primary: CryptoCompare API** for real-time prices and candlestick data (histominute endpoint with 5-minute aggregation).
-    - **Fallback: CoinGecko API** for symbols not supported by CryptoCompare.
-    - Proxy endpoints (`/api/crypto/price`, `/api/crypto/chart`) handle dynamic symbol requests with automatic fallback.
-- **Geographic Constraints**: Replit servers are located in a region where Binance API returns 451 errors (geographic blocking). CryptoCompare successfully bypasses these restrictions.
+- **Backend Data Sourcing** (Multi-tiered):
+    - **Tier 1 - CryptoCompare API**: Primary for major cryptocurrencies (BTC, ETH, SOL) with real-time prices and candlestick data (histominute endpoint with 5-minute aggregation).
+    - **Tier 2 - Birdeye API**: Primary for Solana-native tokens (PUMP, wrapped SOL) with real-time on-chain data. Requires `BIRDEYE_API_KEY` environment variable.
+    - **Tier 3 - CoinGecko API**: Final fallback for all symbols when other sources fail or are unavailable.
+    - Proxy endpoints (`/api/crypto/price`, `/api/crypto/chart`) handle dynamic symbol requests with automatic multi-tier fallback strategy.
+- **Geographic Constraints**: Replit servers face blocking from some APIs (Binance 451 errors, Dexscreener Cloudflare). Current configuration bypasses these restrictions.
 - **Frontend**: Dynamic fetching and display of price/chart data based on selected symbol in `LeftSidebar`, `SolanaCandlestickChart`, and `MainContent`.
-- **Supported Cryptocurrencies**: BTC, ETH, SOL (primary support), PUMP, ASTER (limited support via CoinGecko fallback).
+- **Supported Cryptocurrencies**: 
+    - **Full support**: BTC, ETH, SOL, PUMP (via Birdeye for accurate real-time prices)
+    - **Limited support**: ASTER (CoinGecko fallback, subject to rate limits)
 
 ## External Dependencies
 
 - **Cryptocurrency Data APIs**:
     - **CryptoCompare API**: Primary data source for real-time prices, 24h stats, and historical candlestick data (OHLC).
-    - **CoinGecko API**: Fallback data source for cryptocurrencies not available on CryptoCompare, and for altcoins like PUMP/ASTER.
+    - **Birdeye API**: Solana-specific data source for on-chain token prices with real-time accuracy. Free tier: 30,000 compute units/month (~15,000+ price queries).
+    - **CoinGecko API**: Final fallback data source for cryptocurrencies not available on CryptoCompare or Birdeye.
     - **Fear & Greed Index API** (alternative.me): Market sentiment data.
 - **Charting Libraries**:
     - Chart.js v4: Core charting.

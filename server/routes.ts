@@ -5,9 +5,10 @@ import { insertWalletProfileSchema } from "@shared/schema";
 
 const CRYPTOCOMPARE_BASE_URL = 'https://min-api.cryptocompare.com/data';
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
+const BIRDEYE_BASE_URL = 'https://public-api.birdeye.so';
 const FEAR_GREED_URL = 'https://api.alternative.me/fng/';
 
-// Map trading symbols to CryptoCompare symbols (primary data source)
+// Map trading symbols to CryptoCompare symbols (primary data source for major coins)
 const SYMBOL_TO_CRYPTOCOMPARE: { [key: string]: string | null } = {
   'BTC/USD': 'BTC',
   'ETH/USD': 'ETH',
@@ -16,23 +17,32 @@ const SYMBOL_TO_CRYPTOCOMPARE: { [key: string]: string | null } = {
   'ASTER/USD': null  // Not available on CryptoCompare (BNB Chain token)
 };
 
-// Map trading symbols to CoinGecko IDs (fallback for all, primary for PUMP/ASTER)
+// Map trading symbols to Birdeye Solana token addresses (primary for Solana tokens)
+const SYMBOL_TO_BIRDEYE: { [key: string]: string | null } = {
+  'BTC/USD': null, // Not a Solana token
+  'ETH/USD': null, // Not a Solana token
+  'SOL/USD': 'So11111111111111111111111111111111111111112', // Wrapped SOL
+  'PUMP/USD': 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn', // Official PUMP token on Solana
+  'ASTER/USD': null  // BNB Chain token, not on Solana
+};
+
+// Map trading symbols to CoinGecko IDs (fallback for all)
 const SYMBOL_TO_COINGECKO_ID: { [key: string]: string } = {
   'BTC/USD': 'bitcoin',
   'ETH/USD': 'ethereum',
   'SOL/USD': 'solana',
-  'PUMP/USD': 'pump-fun', // Solana: pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn
+  'PUMP/USD': 'pump-fun',
   'ASTER/USD': 'aster-2'  // BNB Chain: 0x000ae314e2a2172a039b26378814c252734f556a
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Proxy endpoint for crypto price data (uses CryptoCompare, fallback to CoinGecko)
+  // Proxy endpoint for crypto price data (uses CryptoCompare for major coins, Birdeye for Solana tokens, fallback to CoinGecko)
   app.get('/api/crypto/price', async (req, res) => {
     try {
       const symbol = req.query.symbol as string || 'SOL/USD';
       const cryptoSymbol = SYMBOL_TO_CRYPTOCOMPARE[symbol];
       
-      // Try CryptoCompare first if symbol is available
+      // Try CryptoCompare first for major coins (BTC, ETH, SOL)
       if (cryptoSymbol) {
         try {
           const response = await fetch(
@@ -44,6 +54,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const coinData = data.RAW?.[cryptoSymbol]?.USD;
             
             if (coinData) {
+              console.log(`[Price] CryptoCompare success for ${symbol}: $${coinData.PRICE}`);
               return res.json({
                 current_price: coinData.PRICE,
                 price_change_24h: coinData.CHANGE24HOUR,
@@ -54,40 +65,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         } catch (cryptoCompareError) {
-          console.warn(`[Price] CryptoCompare error for ${symbol}, trying CoinGecko:`, cryptoCompareError);
+          console.warn(`[Price] CryptoCompare error for ${symbol}, trying next source:`, cryptoCompareError);
         }
       }
       
-      // Fallback to CoinGecko for all symbols (primary for PUMP/ASTER)
+      // Try Birdeye for Solana tokens (PUMP, SOL as fallback)
+      const birdeyeAddress = SYMBOL_TO_BIRDEYE[symbol];
+      if (birdeyeAddress && process.env.BIRDEYE_API_KEY) {
+        try {
+          const birdeyeUrl = `${BIRDEYE_BASE_URL}/defi/price?address=${birdeyeAddress}`;
+          console.log(`[Price] Trying Birdeye for ${symbol}: ${birdeyeUrl}`);
+          
+          const response = await fetch(birdeyeUrl, {
+            headers: {
+              'X-API-KEY': process.env.BIRDEYE_API_KEY,
+              'x-chain': 'solana'
+            }
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            
+            if (data.success && data.data) {
+              const price = data.data.value;
+              const updateUnixTime = data.data.updateUnixTime;
+              const priceChange24h = data.data.priceChange24h || 0;
+              
+              console.log(`[Price] Birdeye success for ${symbol}: $${price}`);
+              
+              return res.json({
+                current_price: price,
+                price_change_24h: (price * priceChange24h) / 100,
+                price_change_percentage_24h: priceChange24h,
+                total_volume: 0, // Birdeye price endpoint doesn't include volume
+                market_cap: 0, // Birdeye price endpoint doesn't include market cap
+                updateUnixTime: updateUnixTime
+              });
+            }
+          } else {
+            console.warn(`[Price] Birdeye returned ${response.status} for ${symbol}`);
+          }
+        } catch (birdeyeError) {
+          console.warn(`[Price] Birdeye error for ${symbol}, trying CoinGecko:`, birdeyeError);
+        }
+      }
+      
+      // Fallback to CoinGecko for all symbols
       const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
       if (!coinId) {
         console.warn(`[Price] Unmapped symbol requested: ${symbol}`);
         return res.status(400).json({ error: `Symbol ${symbol} is not supported` });
       }
       
-      const response = await fetch(
-        `${COINGECKO_BASE_URL}/simple/price?ids=${coinId}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true`
-      );
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch price data from CoinGecko');
+      console.log(`[Price] Trying CoinGecko for ${symbol}`);
+      try {
+        const response = await fetch(
+          `${COINGECKO_BASE_URL}/simple/price?ids=${coinId}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true`
+        );
+        
+        if (response.ok) {
+          const data = await response.json();
+          const coinData = data[coinId];
+          
+          if (coinData) {
+            console.log(`[Price] CoinGecko success for ${symbol}: $${coinData.usd}`);
+            return res.json({
+              current_price: coinData.usd,
+              price_change_24h: coinData.usd_24h_change || 0,
+              price_change_percentage_24h: coinData.usd_24h_change || 0,
+              total_volume: coinData.usd_24h_vol || 0,
+              market_cap: coinData.usd_market_cap || 0,
+            });
+          }
+        }
+        console.warn(`[Price] CoinGecko returned ${response.status} for ${symbol}`);
+      } catch (coinGeckoError) {
+        console.warn(`[Price] CoinGecko error for ${symbol}:`, coinGeckoError);
       }
       
-      const data = await response.json();
-      const coinData = data[coinId];
-      
-      if (!coinData) {
-        console.error(`[Price] Invalid coinId or no data for: ${coinId} (symbol: ${symbol})`);
-        return res.status(502).json({ error: `No price data available for ${symbol}` });
-      }
-      
-      res.json({
-        current_price: coinData.usd,
-        price_change_24h: coinData.usd_24h_change || 0,
-        price_change_percentage_24h: coinData.usd_24h_change || 0,
-        total_volume: coinData.usd_24h_vol || 0,
-        market_cap: coinData.usd_market_cap || 0,
-      });
+      // All sources failed
+      return res.status(502).json({ error: `No price data available for ${symbol}` });
     } catch (error) {
       console.error('[Price] Error fetching price data:', error);
       res.status(500).json({ error: 'Failed to fetch price data' });
