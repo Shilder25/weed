@@ -226,8 +226,8 @@ export async function getMarketPrices(): Promise<MarketTicker[]> {
       { symbol: 'BTC/USD', price: 114082, change: 3.55 },
       { symbol: 'ETH/USD', price: 4112.48, change: 2.44 },
       { symbol: 'SOL/USD', price: 199.20, change: -1.64 },
-      { symbol: 'ADA/USD', price: 0.80, change: 3.90 },
-      { symbol: 'DOT/USD', price: 4.01, change: 1.80 },
+      { symbol: 'PUMP/USD', price: 0.005493, change: -3.42 },
+      { symbol: 'ASTR/USD', price: 0.0224, change: -3.88 },
     ];
   }
 }

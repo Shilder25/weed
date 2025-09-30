@@ -164,7 +164,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/crypto/market-prices', async (req, res) => {
     try {
       const response = await fetch(
-        `${COINGECKO_BASE_URL}/simple/price?ids=bitcoin,ethereum,solana,cardano,polkadot&vs_currencies=usd&include_24hr_change=true`
+        `${COINGECKO_BASE_URL}/simple/price?ids=bitcoin,ethereum,solana,pump-fun,astar&vs_currencies=usd&include_24hr_change=true`
       );
       
       if (!response.ok) {
@@ -190,14 +190,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           change: data.solana?.usd_24h_change || 0,
         },
         {
-          symbol: 'ADA/USD',
-          price: data.cardano?.usd || 0,
-          change: data.cardano?.usd_24h_change || 0,
+          symbol: 'PUMP/USD',
+          price: data['pump-fun']?.usd || 0,
+          change: data['pump-fun']?.usd_24h_change || 0,
         },
         {
-          symbol: 'DOT/USD',
-          price: data.polkadot?.usd || 0,
-          change: data.polkadot?.usd_24h_change || 0,
+          symbol: 'ASTR/USD',
+          price: data.astar?.usd || 0,
+          change: data.astar?.usd_24h_change || 0,
         },
       ];
       
@@ -209,8 +209,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { symbol: 'BTC/USD', price: 114082, change: 3.55 },
         { symbol: 'ETH/USD', price: 4112.48, change: 2.44 },
         { symbol: 'SOL/USD', price: 199.20, change: -1.64 },
-        { symbol: 'ADA/USD', price: 0.80, change: 3.90 },
-        { symbol: 'DOT/USD', price: 4.01, change: 1.80 },
+        { symbol: 'PUMP/USD', price: 0.005493, change: -3.42 },
+        { symbol: 'ASTR/USD', price: 0.0224, change: -3.88 },
       ]);
     }
   });
