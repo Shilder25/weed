@@ -11,7 +11,7 @@ import {
 } from 'chart.js';
 import { CandlestickController, CandlestickElement, OhlcController, OhlcElement } from 'chartjs-chart-financial';
 import 'chartjs-adapter-date-fns';
-import { getSolanaCandles, type CandlestickData } from '@/lib/cryptoApi';
+import { getRealTimeCandles, type CandlestickData } from '@/lib/cryptoApi';
 import { Loader2 } from 'lucide-react';
 
 ChartJS.register(
@@ -29,12 +29,12 @@ ChartJS.register(
 export default function SolanaCandlestickChart() {
   const chartRef = useRef<HTMLCanvasElement>(null);
   const chartInstanceRef = useRef<ChartJS | null>(null);
-  const [selectedTimeframe, setSelectedTimeframe] = useState(7);
+  const [selectedTimeframe, setSelectedTimeframe] = useState('1h');
 
   const { data: candleData, isLoading, error } = useQuery({
-    queryKey: ['solana-candles', selectedTimeframe],
-    queryFn: () => getSolanaCandles(selectedTimeframe),
-    refetchInterval: 60000, // Refresh every minute
+    queryKey: ['real-time-candles', selectedTimeframe],
+    queryFn: () => getRealTimeCandles(selectedTimeframe),
+    refetchInterval: selectedTimeframe === '1h' || selectedTimeframe === '1m' || selectedTimeframe === '5m' ? 10000 : 30000,
   });
 
   useEffect(() => {
@@ -97,7 +97,8 @@ export default function SolanaCandlestickChart() {
         x: {
           type: 'time',
           time: {
-            unit: selectedTimeframe <= 1 ? 'hour' : 'day',
+            unit: selectedTimeframe === '1m' || selectedTimeframe === '5m' || selectedTimeframe === '15m' ? 'minute' :
+                  selectedTimeframe === '1h' || selectedTimeframe === '4h' ? 'hour' : 'day',
           },
           grid: {
             color: 'rgba(0, 212, 255, 0.1)',
@@ -155,9 +156,15 @@ export default function SolanaCandlestickChart() {
   }, [candleData, selectedTimeframe]);
 
   const timeframes = [
-    { label: '1D', days: 1 },
-    { label: '7D', days: 7 },
-    { label: '30D', days: 30 },
+    { label: '1m', value: '1m' },
+    { label: '5m', value: '5m' },
+    { label: '15m', value: '15m' },
+    { label: '1h', value: '1h' },
+    { label: '4h', value: '4h' },
+    { label: '1D', value: '1D' },
+    { label: '7D', value: '7D' },
+    { label: '30D', value: '30D' },
+    { label: '90D', value: '90D' },
   ];
 
   if (error) {
@@ -174,13 +181,13 @@ export default function SolanaCandlestickChart() {
   return (
     <div className="space-y-4">
       {/* Timeframe Selector */}
-      <div className="flex justify-center space-x-2">
+      <div className="flex justify-center flex-wrap gap-2">
         {timeframes.map((tf) => (
           <button
-            key={tf.days}
-            onClick={() => setSelectedTimeframe(tf.days)}
+            key={tf.value}
+            onClick={() => setSelectedTimeframe(tf.value)}
             className={`px-3 py-1 text-xs font-mono rounded cyber-border transition-all ${
-              selectedTimeframe === tf.days
+              selectedTimeframe === tf.value
                 ? 'bg-primary text-primary-foreground cyber-glow'
                 : 'bg-card hover:bg-card/80'
             }`}

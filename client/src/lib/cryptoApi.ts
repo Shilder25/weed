@@ -1,5 +1,8 @@
-// Crypto API service using CoinGecko (free API)
+// Crypto API service using multiple sources for real-time data
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
+const BINANCE_BASE_URL = 'https://api.binance.com/api/v3';
+const BINANCE_WS_URL = 'wss://stream.binance.com:9443/ws';
+const FEAR_GREED_URL = 'https://api.alternative.me/fng/';
 
 export interface CandlestickData {
   timestamp: number;
@@ -7,6 +10,7 @@ export interface CandlestickData {
   high: number;
   low: number;
   close: number;
+  volume?: number;
 }
 
 export interface CryptoPrice {
@@ -15,6 +19,28 @@ export interface CryptoPrice {
   price_change_percentage_24h: number;
   total_volume: number;
   market_cap: number;
+}
+
+export interface FearGreedData {
+  value: number;
+  classification: string;
+  timestamp: number;
+}
+
+// Get real-time Solana price via our backend proxy
+export async function getRealTimeSOLPrice(): Promise<CryptoPrice> {
+  try {
+    const response = await fetch('/api/crypto/price');
+    
+    if (!response.ok) {
+      throw new Error('Failed to fetch price data');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching real-time price:', error);
+    return getSolanaPrice(); // Fallback
+  }
 }
 
 export async function getSolanaPrice(): Promise<CryptoPrice> {
@@ -39,7 +65,6 @@ export async function getSolanaPrice(): Promise<CryptoPrice> {
     };
   } catch (error) {
     console.error('Error fetching Solana price:', error);
-    // Fallback data
     return {
       current_price: 156.78,
       price_change_24h: -1.23,
@@ -47,6 +72,44 @@ export async function getSolanaPrice(): Promise<CryptoPrice> {
       total_volume: 2100000000,
       market_cap: 73000000000,
     };
+  }
+}
+
+// Get Fear & Greed Index via our backend proxy
+export async function getFearGreedIndex(): Promise<FearGreedData> {
+  try {
+    const response = await fetch('/api/crypto/fear-greed');
+    
+    if (!response.ok) {
+      throw new Error('Failed to fetch Fear & Greed data');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching Fear & Greed Index:', error);
+    return {
+      value: 75,
+      classification: 'Greed',
+      timestamp: Date.now(),
+    };
+  }
+}
+
+// Get candlestick data via our backend proxy
+export async function getRealTimeCandles(timeframe: string): Promise<CandlestickData[]> {
+  try {
+    const days = getDaysFromTimeframe(timeframe);
+    const response = await fetch(`/api/crypto/chart?days=${days}`);
+    
+    if (!response.ok) {
+      throw new Error('Failed to fetch candlestick data');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching candles:', error);
+    const fallbackDays = getDaysFromTimeframe(timeframe);
+    return getSolanaCandles(parseFloat(fallbackDays)); // Fallback
   }
 }
 
@@ -71,7 +134,6 @@ export async function getSolanaCandles(days: number = 7): Promise<CandlestickDat
     }));
   } catch (error) {
     console.error('Error fetching Solana candles:', error);
-    // Fallback candlestick data
     return generateFallbackCandles();
   }
 }
@@ -82,9 +144,9 @@ function generateFallbackCandles(): CandlestickData[] {
   const now = Date.now();
   const interval = 4 * 60 * 60 * 1000; // 4 hours
 
-  for (let i = 168; i >= 0; i--) { // 7 days of 4-hour candles
+  for (let i = 168; i >= 0; i--) {
     const timestamp = now - (i * interval);
-    const volatility = 0.02; // 2% volatility
+    const volatility = 0.02;
     
     const open = price;
     const change = (Math.random() - 0.5) * 2 * volatility * price;
@@ -104,4 +166,38 @@ function generateFallbackCandles(): CandlestickData[] {
   }
   
   return candles;
+}
+
+// WebSocket connection for real-time price updates
+export function createBinanceWebSocket(onPriceUpdate: (price: number) => void): WebSocket {
+  const ws = new WebSocket(`${BINANCE_WS_URL}/solusdt@trade`);
+  
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    const price = parseFloat(data.p);
+    onPriceUpdate(price);
+  };
+  
+  ws.onerror = (error) => {
+    console.error('WebSocket error:', error);
+  };
+  
+  return ws;
+}
+
+// Map timeframe labels to days for CoinGecko API
+export function getDaysFromTimeframe(timeframe: string): string {
+  const daysMap: { [key: string]: string } = {
+    '1m': '1',
+    '5m': '1',
+    '15m': '1',
+    '1h': '1',
+    '4h': '7',
+    '1D': '1',
+    '7D': '7',
+    '30D': '30',
+    '90D': '90',
+  };
+  
+  return daysMap[timeframe] || '1';
 }
