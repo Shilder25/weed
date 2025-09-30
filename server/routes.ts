@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { insertWalletProfileSchema } from "@shared/schema";
 
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const FEAR_GREED_URL = 'https://api.alternative.me/fng/';
@@ -212,6 +213,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { symbol: 'PUMP/USD', price: 0.005493, change: -3.42 },
         { symbol: 'ASTER/USD', price: 1.91, change: 8.06 },
       ]);
+    }
+  });
+
+  // Wallet Profile API Routes
+  // NOTE: Production requires Solana signature verification to prove wallet ownership
+  // on all write operations (POST/PUT/DELETE) to prevent unauthorized access
+  
+  // Create wallet profile
+  app.post('/api/wallet-profile', async (req, res) => {
+    try {
+      const result = insertWalletProfileSchema.safeParse(req.body);
+      
+      if (!result.success) {
+        return res.status(422).json({ error: 'Validation failed', details: result.error.issues });
+      }
+      
+      const profile = await storage.createWalletProfile(result.data);
+      res.status(201).location(`/api/wallet-profile/${profile.walletAddress}`).json(profile);
+    } catch (error: any) {
+      console.error('Error creating wallet profile:', error);
+      
+      if (error.message?.includes('already exists')) {
+        return res.status(409).json({ error: error.message });
+      }
+      
+      res.status(500).json({ error: 'Failed to create wallet profile' });
+    }
+  });
+
+  // Get wallet profile by address
+  app.get('/api/wallet-profile/:walletAddress', async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const profile = await storage.getWalletProfile(walletAddress);
+      
+      if (!profile) {
+        return res.status(404).json({ error: 'Wallet profile not found' });
+      }
+      
+      res.json(profile);
+    } catch (error: any) {
+      console.error('Error fetching wallet profile:', error);
+      res.status(500).json({ error: 'Failed to fetch wallet profile' });
+    }
+  });
+
+  // Get wallet profile by username
+  app.get('/api/wallet-profile/username/:username', async (req, res) => {
+    try {
+      const { username } = req.params;
+      const profile = await storage.getWalletProfileByUsername(username);
+      
+      if (!profile) {
+        return res.status(404).json({ error: 'Wallet profile not found' });
+      }
+      
+      res.json(profile);
+    } catch (error: any) {
+      console.error('Error fetching wallet profile:', error);
+      res.status(500).json({ error: 'Failed to fetch wallet profile' });
+    }
+  });
+
+  // Update wallet profile
+  app.put('/api/wallet-profile/:walletAddress', async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      
+      // Remove walletAddress from body to prevent conflicts
+      const { walletAddress: _, ...bodyWithoutAddress } = req.body;
+      
+      const result = insertWalletProfileSchema.partial().safeParse(bodyWithoutAddress);
+      
+      if (!result.success) {
+        return res.status(422).json({ error: 'Validation failed', details: result.error.issues });
+      }
+      
+      const profile = await storage.updateWalletProfile(walletAddress, result.data);
+      
+      if (!profile) {
+        return res.status(404).json({ error: 'Wallet profile not found' });
+      }
+      
+      res.json(profile);
+    } catch (error: any) {
+      console.error('Error updating wallet profile:', error);
+      
+      if (error.message?.includes('already exists')) {
+        return res.status(409).json({ error: error.message });
+      }
+      
+      res.status(500).json({ error: 'Failed to update wallet profile' });
+    }
+  });
+
+  // Delete wallet profile
+  app.delete('/api/wallet-profile/:walletAddress', async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const deleted = await storage.deleteWalletProfile(walletAddress);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: 'Wallet profile not found' });
+      }
+      
+      res.status(204).send();
+    } catch (error: any) {
+      console.error('Error deleting wallet profile:', error);
+      res.status(500).json({ error: 'Failed to delete wallet profile' });
     }
   });
 
