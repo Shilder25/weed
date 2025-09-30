@@ -33,6 +33,9 @@ export default function SolanaCandlestickChart() {
   const [selectedTimeframe, setSelectedTimeframe] = useState('1h');
   const { selectedSymbol } = useTradingSymbol();
 
+  // Check if symbol is supported (must be before useEffect)
+  const isUnsupportedSymbol = selectedSymbol !== 'SOL/USD';
+
   const { data: candleData, isLoading, error } = useQuery({
     queryKey: ['real-time-candles', selectedTimeframe],
     queryFn: () => getRealTimeCandles(selectedTimeframe),
@@ -170,9 +173,6 @@ export default function SolanaCandlestickChart() {
     { label: '30D', value: '30D' },
     { label: '90D', value: '90D' },
   ];
-
-  // Show warning for unsupported symbols
-  const isUnsupportedSymbol = selectedSymbol !== 'SOL/USD';
 
   if (error) {
     return (
