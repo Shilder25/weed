@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Activity, TrendingUp, Zap, Settings, User, BarChart3 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { getMarketPrices } from "@/lib/cryptoApi";
 import cryptoMeme1 from "@assets/generated_images/Crypto_meme_placeholder_b0373b09.png";
 import cryptoMeme2 from "@assets/generated_images/Ethereum_meme_placeholder_dd48646c.png";
 
@@ -20,12 +22,12 @@ export default function LeftSidebar() {
     { id: 'settings', label: 'SETTINGS', icon: Settings },
   ];
 
-  const marketTickers = [
-    { symbol: 'BTC/USD', price: '$67,234.56', change: '+2.34%', trend: 'up' },
-    { symbol: 'ETH/USD', price: '$3,421.89', change: '+1.67%', trend: 'up' },
-    { symbol: 'SOL/USD', price: '$156.78', change: '-0.89%', trend: 'down' },
-    { symbol: 'ADA/USD', price: '$0.4567', change: '+3.45%', trend: 'up' },
-  ];
+  // Fetch real-time market prices
+  const { data: marketTickers, isLoading: isLoadingPrices } = useQuery({
+    queryKey: ['market-prices'],
+    queryFn: getMarketPrices,
+    refetchInterval: 10000, // Refresh every 10 seconds
+  });
 
   const handleNavClick = (navId: string) => {
     setActiveNav(navId);
@@ -83,19 +85,31 @@ export default function LeftSidebar() {
 
       {/* Live Market Ticker */}
       <Card className="p-4 cyber-border">
-        <h2 className="text-lg font-cyber cyber-glow mb-4">LIVE MARKET</h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-cyber cyber-glow">LIVE MARKET</h2>
+          <Badge className="text-xs pulse-glow" data-testid="badge-live-market">LIVE</Badge>
+        </div>
         <div className="space-y-2 text-xs font-mono">
-          {marketTickers.map((ticker, index) => (
-            <div key={index} className="flex justify-between items-center p-2 rounded bg-card/50">
-              <span className="text-foreground">{ticker.symbol}</span>
-              <div className="text-right">
-                <div className="text-foreground">{ticker.price}</div>
-                <div className={ticker.trend === 'up' ? 'text-cyber-success' : 'text-cyber-danger'}>
-                  {ticker.change}
+          {isLoadingPrices ? (
+            <div className="text-center text-muted-foreground">Loading...</div>
+          ) : (
+            (marketTickers || []).map((ticker, index) => (
+              <div key={index} className="flex justify-between items-center p-2 rounded bg-card/50" data-testid={`ticker-${ticker.symbol.replace('/', '-')}`}>
+                <span className="text-foreground">{ticker.symbol}</span>
+                <div className="text-right">
+                  <div className="text-foreground" data-testid={`price-${ticker.symbol.replace('/', '-')}`}>
+                    ${ticker.price.toLocaleString('en-US', { 
+                      minimumFractionDigits: ticker.price < 1 ? 4 : 2,
+                      maximumFractionDigits: ticker.price < 1 ? 4 : 2
+                    })}
+                  </div>
+                  <div className={ticker.change >= 0 ? 'text-cyber-success' : 'text-cyber-danger'} data-testid={`change-${ticker.symbol.replace('/', '-')}`}>
+                    {ticker.change >= 0 ? '+' : ''}{ticker.change.toFixed(2)}%
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </Card>
 

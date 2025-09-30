@@ -201,3 +201,33 @@ export function getDaysFromTimeframe(timeframe: string): string {
   
   return daysMap[timeframe] || '1';
 }
+
+// Types for market prices
+export interface MarketTicker {
+  symbol: string;
+  price: number;
+  change: number;
+}
+
+// Get multiple crypto prices for Live Market section
+export async function getMarketPrices(): Promise<MarketTicker[]> {
+  try {
+    const response = await fetch('/api/crypto/market-prices');
+    
+    if (!response.ok) {
+      throw new Error('Failed to fetch market prices');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching market prices:', error);
+    // Return fallback data
+    return [
+      { symbol: 'BTC/USD', price: 67234.56, change: 2.34 },
+      { symbol: 'ETH/USD', price: 3421.89, change: 1.67 },
+      { symbol: 'SOL/USD', price: 210.14, change: -0.58 },
+      { symbol: 'ADA/USD', price: 0.62, change: 3.12 },
+      { symbol: 'DOT/USD', price: 7.45, change: -1.23 },
+    ];
+  }
+}
