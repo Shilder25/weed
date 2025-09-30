@@ -39,38 +39,47 @@ interface UsernameDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   walletAddress: string;
+  currentUsername?: string;
+  isEditing: boolean;
   onSuccess: () => void;
 }
 
-export function UsernameDialog({ open, onOpenChange, walletAddress, onSuccess }: UsernameDialogProps) {
+export function UsernameDialog({ open, onOpenChange, walletAddress, currentUsername, isEditing, onSuccess }: UsernameDialogProps) {
   const { toast } = useToast();
 
   const form = useForm<UsernameFormData>({
     resolver: zodResolver(usernameSchema),
     defaultValues: {
-      username: "",
+      username: currentUsername || "",
     },
   });
 
   const createProfileMutation = useMutation({
     mutationFn: async (data: UsernameFormData) => {
-      const res = await apiRequest('POST', '/api/wallet/profile', {
-        walletAddress,
+      const method = isEditing ? 'PUT' : 'POST';
+      const url = isEditing
+        ? `/api/wallet/profile/${walletAddress}` 
+        : '/api/wallet/profile';
+      
+      const res = await apiRequest(method, url, {
+        ...(method === 'POST' && { walletAddress }),
         username: data.username,
       });
       return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/wallet/profile', walletAddress] });
+      const action = isEditing ? "updated" : "created";
       toast({
-        title: "Profile created!",
-        description: "Your wallet profile has been successfully created.",
+        title: `Profile ${action}!`,
+        description: `Your wallet profile has been successfully ${action}.`,
       });
       onOpenChange(false);
       onSuccess();
+      form.reset({ username: "" });
     },
     onError: (error: any) => {
-      const errorMessage = error.message || "Failed to create profile";
+      const errorMessage = error.message || "Failed to save profile";
       const description = errorMessage.includes('409') || errorMessage.includes('exists')
         ? "Username already taken. Please choose another."
         : errorMessage;
@@ -92,10 +101,10 @@ export function UsernameDialog({ open, onOpenChange, walletAddress, onSuccess }:
       <DialogContent className="sm:max-w-md cyber-border">
         <DialogHeader>
           <DialogTitle className="font-cyber cyber-glow">
-            CREATE PROFILE
+            {isEditing ? 'EDIT PROFILE' : 'CREATE PROFILE'}
           </DialogTitle>
           <DialogDescription className="font-mono">
-            Choose a username for your wallet profile
+            {isEditing ? 'Update your username' : 'Choose a username for your wallet profile'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -132,10 +141,10 @@ export function UsernameDialog({ open, onOpenChange, walletAddress, onSuccess }:
                 {createProfileMutation.isPending ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    CREATING...
+                    {isEditing ? 'UPDATING...' : 'CREATING...'}
                   </>
                 ) : (
-                  "CREATE PROFILE"
+                  isEditing ? 'UPDATE PROFILE' : 'CREATE PROFILE'
                 )}
               </Button>
             </DialogFooter>

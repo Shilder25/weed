@@ -221,7 +221,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // on all write operations (POST/PUT/DELETE) to prevent unauthorized access
   
   // Create wallet profile
-  app.post('/api/wallet-profile', async (req, res) => {
+  app.post('/api/wallet/profile', async (req, res) => {
     try {
       const result = insertWalletProfileSchema.safeParse(req.body);
       
@@ -230,7 +230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const profile = await storage.createWalletProfile(result.data);
-      res.status(201).location(`/api/wallet-profile/${profile.walletAddress}`).json(profile);
+      res.status(201).location(`/api/wallet/profile/${profile.walletAddress}`).json(profile);
     } catch (error: any) {
       console.error('Error creating wallet profile:', error);
       
@@ -243,7 +243,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get wallet profile by address
-  app.get('/api/wallet-profile/:walletAddress', async (req, res) => {
+  app.get('/api/wallet/profile/:walletAddress', async (req, res) => {
     try {
       const { walletAddress } = req.params;
       const profile = await storage.getWalletProfile(walletAddress);
@@ -260,7 +260,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get wallet profile by username
-  app.get('/api/wallet-profile/username/:username', async (req, res) => {
+  app.get('/api/wallet/profile/username/:username', async (req, res) => {
     try {
       const { username } = req.params;
       const profile = await storage.getWalletProfileByUsername(username);
@@ -277,7 +277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update wallet profile
-  app.put('/api/wallet-profile/:walletAddress', async (req, res) => {
+  app.put('/api/wallet/profile/:walletAddress', async (req, res) => {
     try {
       const { walletAddress } = req.params;
       
@@ -309,7 +309,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete wallet profile
-  app.delete('/api/wallet-profile/:walletAddress', async (req, res) => {
+  app.delete('/api/wallet/profile/:walletAddress', async (req, res) => {
     try {
       const { walletAddress } = req.params;
       const deleted = await storage.deleteWalletProfile(walletAddress);

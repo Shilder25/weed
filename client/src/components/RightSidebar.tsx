@@ -44,17 +44,20 @@ export default function RightSidebar() {
 
   const handleProfileCreated = () => {
     setDismissedAutoPrompt(null);
+    setShowUsernameDialog(false);
   };
 
   const handleDialogOpenChange = (open: boolean) => {
-    if (!open && needsProfile && !showUsernameDialog) {
-      setDismissedAutoPrompt(walletAddress);
+    if (!open) {
+      if (needsProfile && !showUsernameDialog) {
+        setDismissedAutoPrompt(walletAddress);
+      }
+      setShowUsernameDialog(false);
     }
-    setShowUsernameDialog(open);
   };
 
   const shouldShowDialog = walletAddress && !profileError && (
-    (needsProfile && dismissedAutoPrompt !== walletAddress) || showUsernameDialog
+    showUsernameDialog || (needsProfile && dismissedAutoPrompt !== walletAddress)
   );
 
   const handleSocialInteraction = (feedId: number) => {
@@ -250,6 +253,8 @@ export default function RightSidebar() {
           open={shouldShowDialog}
           onOpenChange={handleDialogOpenChange}
           walletAddress={walletAddress}
+          currentUsername={profile?.username}
+          isEditing={!needsProfile}
           onSuccess={handleProfileCreated}
         />
       )}
