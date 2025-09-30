@@ -106,9 +106,10 @@ The application integrates with Solana wallets (Phantom, Solflare) to provide pe
 - REST API routes:
   - `GET /api/wallet/profile/:address` - Fetch profile by wallet address
   - `POST /api/wallet/profile` - Create new profile (returns 201, 409 on duplicate)
+  - `PUT /api/wallet/profile/:address` - Update existing profile (returns 200, 404 if not found, 409 on duplicate username)
   - `DELETE /api/wallet/profile/:address` - Delete profile (returns 204, 404 if not found)
 - In-memory storage with MemStorage implementation
-- Proper HTTP status codes: 201 (created), 204 (deleted), 404 (not found), 409 (conflict), 422 (validation error)
+- Proper HTTP status codes: 200 (updated), 201 (created), 204 (deleted), 404 (not found), 409 (conflict), 422 (validation error)
 
 **Frontend - Wallet Infrastructure**:
 - `WalletContext`: Manages wallet connection state, auto-reconnect, late-injection detection
@@ -129,10 +130,14 @@ The application integrates with Solana wallets (Phantom, Solflare) to provide pe
 
 **UI Components**:
 - `RightSidebar`: Wallet connection UI, balance display, PnL, top holdings
-- `UsernameDialog`: Profile creation with username validation (3-20 chars, alphanumeric + underscore)
+  - PROFILE button disabled during profile loading to prevent race conditions
+- `UsernameDialog`: Profile creation/editing with username validation (3-20 chars, alphanumeric + underscore)
   - Auto-prompt for new wallet connections (dismissible)
-  - Manual reopen via PROFILE button
-  - Cache invalidation after profile creation
+  - Manual reopen via PROFILE button for editing
+  - Supports both create (POST) and edit (PUT) modes
+  - Form synchronization via useEffect to show current username when editing
+  - Uses `hasProfile` to determine edit mode (eliminates race conditions)
+  - Cache invalidation after profile creation/update
 
 ### Features
 
@@ -164,6 +169,8 @@ The application integrates with Solana wallets (Phantom, Solflare) to provide pe
    - Profile persistence in backend storage
    - Auto-prompt on first wallet connection
    - Username uniqueness validation
+   - Profile editing via PROFILE button (updates username)
+   - Race condition prevention: PROFILE button disabled during loading
 
 ### Manual Testing Instructions
 
@@ -202,8 +209,11 @@ The application integrates with Solana wallets (Phantom, Solflare) to provide pe
    - Verify loading spinner during calculation
 
 6. **Profile Management**:
-   - Click "PROFILE" button to reopen username dialog
-   - Dismiss dialog and verify it doesn't reappear
+   - Click "PROFILE" button to edit username (button disabled while profile loads)
+   - Dialog shows current username pre-filled in input field
+   - Update username and click "UPDATE PROFILE"
+   - Verify updated username displays in header
+   - Dismiss dialog and verify it doesn't auto-reappear
    - Reconnect wallet and verify profile loads automatically
 
 7. **Disconnect**:
