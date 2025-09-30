@@ -12,17 +12,17 @@ const SYMBOL_TO_CRYPTOCOMPARE: { [key: string]: string | null } = {
   'BTC/USD': 'BTC',
   'ETH/USD': 'ETH',
   'SOL/USD': 'SOL',
-  'PUMP/USD': null, // Not available on CryptoCompare
-  'ASTER/USD': null  // Not available on CryptoCompare
+  'PUMP/USD': null, // Not available on CryptoCompare (Solana token)
+  'ASTER/USD': null  // Not available on CryptoCompare (BNB Chain token)
 };
 
-// Map trading symbols to CoinGecko IDs (fallback)
+// Map trading symbols to CoinGecko IDs (fallback for all, primary for PUMP/ASTER)
 const SYMBOL_TO_COINGECKO_ID: { [key: string]: string } = {
   'BTC/USD': 'bitcoin',
   'ETH/USD': 'ethereum',
   'SOL/USD': 'solana',
-  'PUMP/USD': 'pump-fun',
-  'ASTER/USD': 'aster-2'
+  'PUMP/USD': 'pump-fun', // Solana: pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn
+  'ASTER/USD': 'aster-2'  // BNB Chain: 0x000ae314e2a2172a039b26378814c252734f556a
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -58,7 +58,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Fallback to CoinGecko for all symbols
+      // Fallback to CoinGecko for all symbols (primary for PUMP/ASTER)
       const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
       if (!coinId) {
         console.warn(`[Price] Unmapped symbol requested: ${symbol}`);
