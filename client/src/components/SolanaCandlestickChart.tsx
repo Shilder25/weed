@@ -12,6 +12,7 @@ import {
 import { CandlestickController, CandlestickElement, OhlcController, OhlcElement } from 'chartjs-chart-financial';
 import 'chartjs-adapter-date-fns';
 import { getRealTimeCandles, type CandlestickData } from '@/lib/cryptoApi';
+import { useTradingSymbol } from '@/contexts/TradingSymbolContext';
 import { Loader2 } from 'lucide-react';
 
 ChartJS.register(
@@ -30,9 +31,10 @@ export default function SolanaCandlestickChart() {
   const chartRef = useRef<HTMLCanvasElement>(null);
   const chartInstanceRef = useRef<ChartJS | null>(null);
   const [selectedTimeframe, setSelectedTimeframe] = useState('1h');
+  const { selectedSymbol } = useTradingSymbol();
 
   const { data: candleData, isLoading, error } = useQuery({
-    queryKey: ['real-time-candles', selectedTimeframe],
+    queryKey: ['real-time-candles', selectedSymbol, selectedTimeframe],
     queryFn: () => getRealTimeCandles(selectedTimeframe),
     refetchInterval: selectedTimeframe === '1h' || selectedTimeframe === '1m' || selectedTimeframe === '5m' ? 10000 : 30000,
   });
@@ -65,7 +67,7 @@ export default function SolanaCandlestickChart() {
         },
         title: {
           display: true,
-          text: 'SOL/USD Candlestick Chart',
+          text: `${selectedSymbol} Candlestick Chart`,
           color: '#00d4ff',
           font: {
             family: 'Orbitron',
@@ -137,7 +139,7 @@ export default function SolanaCandlestickChart() {
       type: 'candlestick',
       data: {
         datasets: [{
-          label: 'SOL/USD',
+          label: selectedSymbol,
           data: chartData,
           borderColor: '#00d4ff',
           backgroundColor: 'rgba(0, 212, 255, 0.1)',
@@ -153,7 +155,7 @@ export default function SolanaCandlestickChart() {
         chartInstanceRef.current = null;
       }
     };
-  }, [candleData, selectedTimeframe]);
+  }, [candleData, selectedTimeframe, selectedSymbol]);
 
   const timeframes = [
     { label: '1m', value: '1m' },
@@ -204,7 +206,7 @@ export default function SolanaCandlestickChart() {
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
               <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto mb-2" />
-              <p className="text-sm font-mono text-muted-foreground">Loading SOL/USD data...</p>
+              <p className="text-sm font-mono text-muted-foreground">Loading {selectedSymbol} data...</p>
             </div>
           </div>
         ) : (

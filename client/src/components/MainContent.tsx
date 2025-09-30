@@ -7,9 +7,11 @@ import { TrendingUp, TrendingDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getRealTimeSOLPrice, getFearGreedIndex } from "@/lib/cryptoApi";
 import { useLivePrice } from "@/hooks/useLivePrice";
+import { useTradingSymbol } from "@/contexts/TradingSymbolContext";
 import SolanaCandlestickChart from "./SolanaCandlestickChart";
 
 export default function MainContent() {
+  const { selectedSymbol } = useTradingSymbol();
   const [news] = useState([
     { id: 1, text: "Solana ecosystem showing strong growth...", time: "12:34", type: "bullish" },
     { id: 2, text: "SOL breaks key resistance level at $160...", time: "12:31", type: "bullish" },
@@ -17,7 +19,7 @@ export default function MainContent() {
   ]);
   const [newsIndex, setNewsIndex] = useState(0);
 
-  // Real-time price from WebSocket
+  // Real-time price from WebSocket (only for SOL/USD)
   const livePrice = useLivePrice();
 
   // Fetch real-time price data for 24h stats
@@ -70,10 +72,10 @@ export default function MainContent() {
           <Card className="p-4 text-center cyber-border relative">
             <Badge className="absolute top-2 right-2 text-xs pulse-glow" data-testid="badge-live-price">LIVE</Badge>
             <div className="text-3xl font-cyber cyber-glow" data-testid="text-live-price">
-              ${livePrice ? livePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 
+              ${selectedSymbol === 'SOL/USD' && livePrice ? livePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 
                 (priceData?.current_price ? priceData.current_price.toLocaleString('en-US', { minimumFractionDigits: 2 }) : '...')}
             </div>
-            <div className="text-sm font-mono text-muted-foreground">SOL/USD</div>
+            <div className="text-sm font-mono text-muted-foreground">{selectedSymbol}</div>
           </Card>
           <Card className="p-4 text-center cyber-border">
             <div className={`text-2xl font-cyber ${(priceData?.price_change_percentage_24h || 0) >= 0 ? 'text-cyber-success' : 'text-cyber-danger'}`} data-testid="text-24h-change">

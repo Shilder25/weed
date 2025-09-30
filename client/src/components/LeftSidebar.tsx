@@ -5,12 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Activity, TrendingUp, Zap, Settings, User, BarChart3, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getMarketPrices } from "@/lib/cryptoApi";
+import { useTradingSymbol } from "@/contexts/TradingSymbolContext";
 import cryptoMeme1 from "@assets/generated_images/Crypto_meme_placeholder_b0373b09.png";
 import cryptoMeme2 from "@assets/generated_images/Ethereum_meme_placeholder_dd48646c.png";
 
 export default function LeftSidebar() {
   const [activeNav, setActiveNav] = useState('trading');
   const [currentMeme, setCurrentMeme] = useState(0);
+  const { selectedSymbol, setSelectedSymbol } = useTradingSymbol();
   
   const memes = [cryptoMeme1, cryptoMeme2];
 
@@ -97,8 +99,13 @@ export default function LeftSidebar() {
             <div className="text-center text-muted-foreground">Loading...</div>
           ) : (
             (marketTickers || []).map((ticker, index) => (
-              <div key={index} className="flex justify-between items-center p-2 rounded bg-card/50" data-testid={`ticker-${ticker.symbol.replace('/', '-')}`}>
-                <span className="text-foreground">{ticker.symbol}</span>
+              <div 
+                key={index} 
+                className={`flex justify-between items-center p-2 rounded cursor-pointer transition-all hover-elevate active-elevate-2 ${selectedSymbol === ticker.symbol ? 'bg-primary/20 cyber-border' : 'bg-card/50'}`}
+                onClick={() => setSelectedSymbol(ticker.symbol)}
+                data-testid={`ticker-${ticker.symbol.replace('/', '-')}`}
+              >
+                <span className="text-foreground font-semibold">{ticker.symbol}</span>
                 <div className="text-right">
                   <div className="text-foreground" data-testid={`price-${ticker.symbol.replace('/', '-')}`}>
                     ${ticker.price.toLocaleString('en-US', { 
