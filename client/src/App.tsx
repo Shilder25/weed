@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Dashboard from "@/pages/Dashboard";
 import NotFound from "@/pages/not-found";
 import { useEffect } from "react";
+import { WalletProvider } from "@/contexts/WalletContext";
 
 function Router() {
   return (
@@ -24,12 +25,14 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <div className="cyberpunk-app">
-          <Router />
-          <Toaster />
-        </div>
-      </TooltipProvider>
+      <WalletProvider>
+        <TooltipProvider>
+          <div className="cyberpunk-app">
+            <Router />
+            <Toaster />
+          </div>
+        </TooltipProvider>
+      </WalletProvider>
     </QueryClientProvider>
   );
 }
