@@ -29,13 +29,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error('Error fetching price:', error);
-      // Return fallback data instead of error
+      // Return fallback data with current real Solana price (as of Sep 30, 2025)
       res.json({
-        current_price: 210.14,
-        price_change_24h: -1.23,
-        price_change_percentage_24h: -0.58,
-        total_volume: 2100000000,
-        market_cap: 98000000000,
+        current_price: 199.20,
+        price_change_24h: -3.27,
+        price_change_percentage_24h: -1.64,
+        total_volume: 3430000000,
+        market_cap: 108290000000,
       });
     }
   });
@@ -204,13 +204,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(marketData);
     } catch (error) {
       console.error('Error fetching market prices:', error);
-      // Return fallback data
+      // Return fallback data with current real prices (as of Sep 30, 2025)
       res.json([
-        { symbol: 'BTC/USD', price: 67234.56, change: 2.34 },
-        { symbol: 'ETH/USD', price: 3421.89, change: 1.67 },
-        { symbol: 'SOL/USD', price: 210.14, change: -0.58 },
-        { symbol: 'ADA/USD', price: 0.62, change: 3.12 },
-        { symbol: 'DOT/USD', price: 7.45, change: -1.23 },
+        { symbol: 'BTC/USD', price: 114082, change: 3.55 },
+        { symbol: 'ETH/USD', price: 4112.48, change: 2.44 },
+        { symbol: 'SOL/USD', price: 199.20, change: -1.64 },
+        { symbol: 'ADA/USD', price: 0.80, change: 3.90 },
+        { symbol: 'DOT/USD', price: 4.01, change: 1.80 },
       ]);
     }
   });

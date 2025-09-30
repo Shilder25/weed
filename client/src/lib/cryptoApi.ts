@@ -221,13 +221,13 @@ export async function getMarketPrices(): Promise<MarketTicker[]> {
     return await response.json();
   } catch (error) {
     console.error('Error fetching market prices:', error);
-    // Return fallback data
+    // Return fallback data with current real prices (as of Sep 30, 2025)
     return [
-      { symbol: 'BTC/USD', price: 67234.56, change: 2.34 },
-      { symbol: 'ETH/USD', price: 3421.89, change: 1.67 },
-      { symbol: 'SOL/USD', price: 210.14, change: -0.58 },
-      { symbol: 'ADA/USD', price: 0.62, change: 3.12 },
-      { symbol: 'DOT/USD', price: 7.45, change: -1.23 },
+      { symbol: 'BTC/USD', price: 114082, change: 3.55 },
+      { symbol: 'ETH/USD', price: 4112.48, change: 2.44 },
+      { symbol: 'SOL/USD', price: 199.20, change: -1.64 },
+      { symbol: 'ADA/USD', price: 0.80, change: 3.90 },
+      { symbol: 'DOT/USD', price: 4.01, change: 1.80 },
     ];
   }
 }
