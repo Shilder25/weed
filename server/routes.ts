@@ -6,12 +6,29 @@ import { insertWalletProfileSchema } from "@shared/schema";
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const FEAR_GREED_URL = 'https://api.alternative.me/fng/';
 
+// Map trading symbols to CoinGecko IDs
+const SYMBOL_TO_COINGECKO_ID: { [key: string]: string } = {
+  'BTC/USD': 'bitcoin',
+  'ETH/USD': 'ethereum',
+  'SOL/USD': 'solana',
+  'PUMP/USD': 'pump-fun',
+  'ASTER/USD': 'aster-2'
+};
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Proxy endpoint for CoinGecko price data (real-time)
   app.get('/api/crypto/price', async (req, res) => {
     try {
+      const symbol = req.query.symbol as string || 'SOL/USD';
+      const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
+      
+      if (!coinId) {
+        console.warn(`[Price] Unmapped symbol requested: ${symbol}`);
+        return res.status(400).json({ error: `Symbol ${symbol} is not supported` });
+      }
+      
       const response = await fetch(
-        `${COINGECKO_BASE_URL}/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true`
+        `${COINGECKO_BASE_URL}/simple/price?ids=${coinId}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true`
       );
       
       if (!response.ok) {
@@ -19,23 +36,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const data = await response.json();
-      const solanaData = data.solana;
+      const coinData = data[coinId];
+      
+      if (!coinData) {
+        console.error(`[Price] Invalid coinId or no data for: ${coinId} (symbol: ${symbol})`);
+        return res.status(502).json({ error: `No price data available for ${symbol}` });
+      }
       
       res.json({
-        current_price: solanaData.usd,
-        price_change_24h: solanaData.usd_24h_change || 0,
-        price_change_percentage_24h: solanaData.usd_24h_change || 0,
-        total_volume: solanaData.usd_24h_vol || 0,
-        market_cap: solanaData.usd_market_cap || 0,
+        current_price: coinData.usd,
+        price_change_24h: coinData.usd_24h_change || 0,
+        price_change_percentage_24h: coinData.usd_24h_change || 0,
+        total_volume: coinData.usd_24h_vol || 0,
+        market_cap: coinData.usd_market_cap || 0,
       });
     } catch (error) {
-      // Return fallback data with current real Solana price (as of Sep 30, 2025)
-      res.json({
-        current_price: 199.20,
-        price_change_24h: -3.27,
-        price_change_percentage_24h: -1.64,
-        total_volume: 3430000000,
-        market_cap: 108290000000,
+      console.error('[Price] Error fetching price data:', error);
+      // Only use fallback for network errors, not bad symbols
+      res.status(500).json({
+        error: 'Failed to fetch price data',
+        fallback: {
+          current_price: 199.20,
+          price_change_24h: -3.27,
+          price_change_percentage_24h: -1.64,
+          total_volume: 3430000000,
+          market_cap: 108290000000,
+        }
       });
     }
   });
@@ -44,12 +70,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/crypto/chart', async (req, res) => {
     try {
       const days = req.query.days as string || '1';
+      const symbol = req.query.symbol as string || 'SOL/USD';
+      const coinId = SYMBOL_TO_COINGECKO_ID[symbol];
+      
+      if (!coinId) {
+        console.warn(`[Chart] Unmapped symbol requested: ${symbol}`);
+        return res.status(400).json({ error: `Symbol ${symbol} is not supported` });
+      }
       
       const response = await fetch(
-        `${COINGECKO_BASE_URL}/coins/solana/market_chart?vs_currency=usd&days=${days}&interval=${days === '1' ? 'minutely' : 'hourly'}`
+        `${COINGECKO_BASE_URL}/coins/${coinId}/market_chart?vs_currency=usd&days=${days}&interval=${days === '1' ? 'minutely' : 'hourly'}`
       );
       
       if (!response.ok) {
+        console.error(`[Chart] CoinGecko API error for ${coinId} (symbol: ${symbol}): ${response.status}`);
         throw new Error('Failed to fetch chart data');
       }
       
@@ -60,6 +94,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // We'll group them into OHLC candles
       const candles = [];
       const prices = data.prices || [];
+      
+      if (!prices || prices.length === 0) {
+        console.error(`[Chart] No chart data available for ${coinId} (symbol: ${symbol})`);
+        return res.status(502).json({ error: `No chart data available for ${symbol}` });
+      }
       
       if (days === '1') {
         // For 1 day, group into 5-minute candles
@@ -105,34 +144,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(candles);
     } catch (error) {
-      // Return fallback candlestick data with current real Solana price
-      const fallbackCandles = [];
-      let price = 199.20; // Current real Solana price (Sep 30, 2025)
-      const now = Date.now();
-      const interval = 5 * 60 * 1000; // 5 minutes
-      
-      for (let i = 100; i >= 0; i--) {
-        const timestamp = now - (i * interval);
-        const volatility = 0.015;
-        
-        const open = price;
-        const change = (Math.random() - 0.5) * 2 * volatility * price;
-        const high = open + Math.abs(change) + (Math.random() * 0.01 * price);
-        const low = open - Math.abs(change) - (Math.random() * 0.01 * price);
-        const close = open + change;
-        
-        fallbackCandles.push({
-          timestamp,
-          open,
-          high,
-          low,
-          close,
-        });
-        
-        price = close;
-      }
-      
-      res.json(fallbackCandles);
+      console.error('[Chart] Error fetching chart data:', error);
+      res.status(500).json({ error: 'Failed to fetch chart data' });
     }
   });
 

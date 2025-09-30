@@ -245,7 +245,7 @@ The application integrates with Solana wallets (Phantom, Solflare) to provide pe
 ## Trading Symbol Selection
 
 ### Overview
-The Live Market panel in the left sidebar displays cryptocurrency price tickers that users can click to change the trading symbol displayed in the main chart and price statistics area.
+The Live Market panel in the left sidebar displays cryptocurrency price tickers that users can click to change the trading symbol displayed in the main chart and price statistics area. The system now supports real-time data for multiple cryptocurrencies.
 
 ### Architecture
 
@@ -254,36 +254,51 @@ The Live Market panel in the left sidebar displays cryptocurrency price tickers 
 - Default symbol: 'SOL/USD'
 - Wrapped in App.tsx to provide context to all components
 
+**Backend - Symbol Mapping**:
+- `SYMBOL_TO_COINGECKO_ID` mapping in `server/routes.ts`:
+  - BTC/USD → bitcoin
+  - ETH/USD → ethereum
+  - SOL/USD → solana
+  - PUMP/USD → pump-fun
+  - ASTER/USD → aster-2
+- Proxy endpoints accept `symbol` query parameter for dynamic data fetching
+- `/api/crypto/price?symbol=BTC/USD` - Returns real-time price for any supported symbol
+- `/api/crypto/chart?symbol=BTC/USD&days=1` - Returns candlestick data for any supported symbol
+- Error handling: Returns 400 for unmapped symbols, 502 for invalid coin data, 500 for network errors
+
+**Frontend - Dynamic Data Fetching**:
+- `getRealTimePrice(symbol)`: Fetches price data for any symbol from backend proxy
+- `getRealTimeCandles(timeframe, symbol)`: Fetches chart data for any symbol from backend proxy
+- Query keys include `selectedSymbol` to trigger refetch on symbol change
+- Error handling: Only falls back to SOL data when explicitly requesting SOL/USD
+
 **UI Components**:
 - `LeftSidebar`: Live Market tickers are clickable with visual selection indicator
   - Selected ticker shows primary background color and cyber-border
   - Hover/active elevation interactions for feedback
   - Updates selectedSymbol in context on click
-- `SolanaCandlestickChart`: Consumes selectedSymbol to update chart labels
+- `SolanaCandlestickChart`: Consumes selectedSymbol to fetch and display dynamic chart data
   - Chart title, dataset label, and loading messages reflect selected symbol
-  - Shows warning banner for unsupported symbols (non-SOL/USD)
-- `MainContent`: Consumes selectedSymbol to update price display labels
-  - Price card subtitle shows selected symbol
-  - Shows warning banner for unsupported symbols (non-SOL/USD)
+  - Query automatically refetches when symbol changes
+  - Displays actual data for selected cryptocurrency (BTC chart for BTC/USD, ETH chart for ETH/USD, etc.)
+- `MainContent`: Consumes selectedSymbol to fetch and display dynamic price data
+  - Price card displays actual price for selected symbol
+  - 24h change, volume, and market cap reflect selected cryptocurrency
+  - WebSocket live price only works for SOL/USD (other symbols use polling)
 
-**Data Limitations**:
-- Currently only SOL/USD has real data available
-- Chart data (`getRealTimeCandles`) is SOL-only regardless of selected symbol
-- Price statistics (`getRealTimeSOLPrice`) are SOL-only regardless of selected symbol
-- WebSocket live price only works for SOL/USD
+**Supported Cryptocurrencies**:
+- Bitcoin (BTC/USD)
+- Ethereum (ETH/USD)
+- Solana (SOL/USD) - includes WebSocket live price
+- Pump.fun (PUMP/USD)
+- Aster (ASTER/USD)
 
-**User Experience**:
-- When non-SOL/USD symbol is selected, warning banners appear with AlertTriangle icon:
-  - Chart: "Data limited to SOL/USD - Showing SOL chart for reference"
-  - Price: "Price data limited to SOL/USD - Displaying SOL stats for reference"
-- Labels explicitly indicate "(reference)" when showing SOL data for other symbols:
-  - Chart title: "SOL/USD Candlestick Chart (reference for BTC/USD)"
-  - Dataset label: "SOL/USD (reference)"
-  - Price subtitle: "SOL/USD (reference)"
-- Clear indication prevents user confusion about data source
+**Data Source**:
+- CoinGecko API for price and chart data
+- Binance WebSocket for SOL/USD live price updates
+- All symbols use real market data from CoinGecko
 
 **Future Enhancements**:
-- Multi-symbol data fetching: Update `getRealTimeCandles` to accept symbol parameter
-- Symbol-specific price queries: Generalize `getRealTimePrice` for multiple symbols
-- WebSocket support: Extend real-time price streaming to other symbols
+- WebSocket support: Extend real-time price streaming to other symbols (currently SOL-only)
 - URL/localStorage persistence: Save selected symbol across sessions
+- Additional cryptocurrencies: Add more symbol mappings as needed

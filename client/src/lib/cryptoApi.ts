@@ -27,20 +27,31 @@ export interface FearGreedData {
   timestamp: number;
 }
 
-// Get real-time Solana price via our backend proxy
-export async function getRealTimeSOLPrice(): Promise<CryptoPrice> {
+// Get real-time price for any symbol via our backend proxy
+export async function getRealTimePrice(symbol: string = 'SOL/USD'): Promise<CryptoPrice> {
   try {
-    const response = await fetch('/api/crypto/price');
+    const response = await fetch(`/api/crypto/price?symbol=${encodeURIComponent(symbol)}`);
     
     if (!response.ok) {
-      throw new Error('Failed to fetch price data');
+      const errorData = await response.json().catch(() => ({}));
+      console.error(`Error fetching ${symbol} price:`, errorData.error || response.statusText);
+      throw new Error(errorData.error || 'Failed to fetch price data');
     }
     
     return await response.json();
   } catch (error) {
-    console.error('Error fetching real-time price:', error);
-    return getSolanaPrice(); // Fallback
+    console.error(`Error fetching ${symbol} price:`, error);
+    // Only fallback to SOL if requesting SOL, otherwise throw
+    if (symbol === 'SOL/USD') {
+      return getSolanaPrice();
+    }
+    throw error;
   }
+}
+
+// Legacy function for backward compatibility
+export async function getRealTimeSOLPrice(): Promise<CryptoPrice> {
+  return getRealTimePrice('SOL/USD');
 }
 
 export async function getSolanaPrice(): Promise<CryptoPrice> {
@@ -96,20 +107,26 @@ export async function getFearGreedIndex(): Promise<FearGreedData> {
 }
 
 // Get candlestick data via our backend proxy
-export async function getRealTimeCandles(timeframe: string): Promise<CandlestickData[]> {
+export async function getRealTimeCandles(timeframe: string, symbol: string = 'SOL/USD'): Promise<CandlestickData[]> {
   try {
     const days = getDaysFromTimeframe(timeframe);
-    const response = await fetch(`/api/crypto/chart?days=${days}`);
+    const response = await fetch(`/api/crypto/chart?days=${days}&symbol=${encodeURIComponent(symbol)}`);
     
     if (!response.ok) {
-      throw new Error('Failed to fetch candlestick data');
+      const errorData = await response.json().catch(() => ({}));
+      console.error(`Error fetching ${symbol} chart:`, errorData.error || response.statusText);
+      throw new Error(errorData.error || 'Failed to fetch candlestick data');
     }
     
     return await response.json();
   } catch (error) {
-    console.error('Error fetching candles:', error);
-    const fallbackDays = getDaysFromTimeframe(timeframe);
-    return getSolanaCandles(parseFloat(fallbackDays)); // Fallback
+    console.error(`Error fetching ${symbol} candles:`, error);
+    // Only fallback to SOL if requesting SOL, otherwise throw
+    if (symbol === 'SOL/USD') {
+      const fallbackDays = getDaysFromTimeframe(timeframe);
+      return getSolanaCandles(parseFloat(fallbackDays));
+    }
+    throw error;
   }
 }
 

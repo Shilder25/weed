@@ -13,7 +13,7 @@ import { CandlestickController, CandlestickElement, OhlcController, OhlcElement 
 import 'chartjs-adapter-date-fns';
 import { getRealTimeCandles, type CandlestickData } from '@/lib/cryptoApi';
 import { useTradingSymbol } from '@/contexts/TradingSymbolContext';
-import { Loader2, AlertTriangle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 ChartJS.register(
   TimeScale,
@@ -33,12 +33,9 @@ export default function SolanaCandlestickChart() {
   const [selectedTimeframe, setSelectedTimeframe] = useState('1h');
   const { selectedSymbol } = useTradingSymbol();
 
-  // Check if symbol is supported (must be before useEffect)
-  const isUnsupportedSymbol = selectedSymbol !== 'SOL/USD';
-
   const { data: candleData, isLoading, error } = useQuery({
-    queryKey: ['real-time-candles', selectedTimeframe],
-    queryFn: () => getRealTimeCandles(selectedTimeframe),
+    queryKey: ['real-time-candles', selectedTimeframe, selectedSymbol],
+    queryFn: () => getRealTimeCandles(selectedTimeframe, selectedSymbol),
     refetchInterval: selectedTimeframe === '1h' || selectedTimeframe === '1m' || selectedTimeframe === '5m' ? 10000 : 30000,
   });
 
@@ -70,9 +67,7 @@ export default function SolanaCandlestickChart() {
         },
         title: {
           display: true,
-          text: isUnsupportedSymbol 
-            ? `SOL/USD Candlestick Chart (reference for ${selectedSymbol})`
-            : `${selectedSymbol} Candlestick Chart`,
+          text: `${selectedSymbol} Candlestick Chart`,
           color: '#00d4ff',
           font: {
             family: 'Orbitron',
@@ -144,7 +139,7 @@ export default function SolanaCandlestickChart() {
       type: 'candlestick',
       data: {
         datasets: [{
-          label: isUnsupportedSymbol ? `SOL/USD (reference)` : selectedSymbol,
+          label: selectedSymbol,
           data: chartData,
           borderColor: '#00d4ff',
           backgroundColor: 'rgba(0, 212, 255, 0.1)',
@@ -160,7 +155,7 @@ export default function SolanaCandlestickChart() {
         chartInstanceRef.current = null;
       }
     };
-  }, [candleData, selectedTimeframe, selectedSymbol, isUnsupportedSymbol]);
+  }, [candleData, selectedTimeframe, selectedSymbol]);
 
   const timeframes = [
     { label: '1m', value: '1m' },
@@ -178,8 +173,8 @@ export default function SolanaCandlestickChart() {
     return (
       <div className="bg-card/30 cyber-border rounded-lg p-6 flex items-center justify-center" style={{ height: '400px' }}>
         <div className="text-center">
-          <p className="text-cyber-danger font-mono">Error loading chart data</p>
-          <p className="text-sm text-muted-foreground mt-2">Using fallback data</p>
+          <p className="text-cyber-danger font-mono">Error loading {selectedSymbol} chart data</p>
+          <p className="text-sm text-muted-foreground mt-2">Please try again or select another symbol</p>
         </div>
       </div>
     );
@@ -187,16 +182,6 @@ export default function SolanaCandlestickChart() {
 
   return (
     <div className="space-y-4">
-      {/* Warning for unsupported symbols */}
-      {isUnsupportedSymbol && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 flex items-center justify-center gap-2" data-testid="unsupported-symbol-warning">
-          <AlertTriangle className="w-4 h-4 text-amber-500" />
-          <p className="text-amber-500 font-mono text-sm">
-            Data limited to SOL/USD - Showing SOL chart for reference
-          </p>
-        </div>
-      )}
-
       {/* Timeframe Selector */}
       <div className="flex justify-center flex-wrap gap-2">
         {timeframes.map((tf) => (
@@ -222,7 +207,7 @@ export default function SolanaCandlestickChart() {
             <div className="text-center">
               <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto mb-2" />
               <p className="text-sm font-mono text-muted-foreground">
-                Loading {isUnsupportedSymbol ? 'SOL/USD (reference)' : selectedSymbol} data...
+                Loading {selectedSymbol} data...
               </p>
             </div>
           </div>
