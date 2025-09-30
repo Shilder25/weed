@@ -34,7 +34,6 @@ const SYMBOL_TO_CRYPTOCOMPARE: { [key: string]: string | null } = {
   'ETH/USD': 'ETH',
   'SOL/USD': 'SOL',
   'PUMP/USD': null, // Not available on CryptoCompare (Solana token)
-  'ASTER/USD': null  // Not available on CryptoCompare (BNB Chain token)
 };
 
 // Map trading symbols to Birdeye Solana token addresses (primary for Solana tokens)
@@ -43,7 +42,6 @@ const SYMBOL_TO_BIRDEYE: { [key: string]: string | null } = {
   'ETH/USD': null, // Not a Solana token
   'SOL/USD': 'So11111111111111111111111111111111111111112', // Wrapped SOL
   'PUMP/USD': 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn', // Official PUMP token on Solana
-  'ASTER/USD': null  // BNB Chain token, not on Solana
 };
 
 // Map trading symbols to CoinGecko IDs (fallback for all)
@@ -52,7 +50,6 @@ const SYMBOL_TO_COINGECKO_ID: { [key: string]: string } = {
   'ETH/USD': 'ethereum',
   'SOL/USD': 'solana',
   'PUMP/USD': 'pump-fun',
-  'ASTER/USD': 'aster-2'  // BNB Chain: 0x000ae314e2a2172a039b26378814c252734f556a
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -430,7 +427,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/crypto/market-prices', async (req, res) => {
     try {
       const response = await fetch(
-        `${COINGECKO_BASE_URL}/simple/price?ids=bitcoin,ethereum,solana,pump-fun,aster-2&vs_currencies=usd&include_24hr_change=true`
+        `${COINGECKO_BASE_URL}/simple/price?ids=bitcoin,ethereum,solana,pump-fun&vs_currencies=usd&include_24hr_change=true`
       );
       
       if (!response.ok) {
@@ -460,11 +457,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           price: data['pump-fun']?.usd || 0,
           change: data['pump-fun']?.usd_24h_change || 0,
         },
-        {
-          symbol: 'ASTER/USD',
-          price: data['aster-2']?.usd || 0,
-          change: data['aster-2']?.usd_24h_change || 0,
-        },
       ];
       
       res.json(marketData);
@@ -475,7 +467,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { symbol: 'ETH/USD', price: 4112.48, change: 2.44 },
         { symbol: 'SOL/USD', price: 199.20, change: -1.64 },
         { symbol: 'PUMP/USD', price: 0.005493, change: -3.42 },
-        { symbol: 'ASTER/USD', price: 1.91, change: 8.06 },
       ]);
     }
   });
