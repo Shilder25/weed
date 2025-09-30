@@ -10,12 +10,18 @@ import { useWallet } from "@/hooks/useWallet";
 import { useWalletBalance } from "@/hooks/useWalletBalance";
 import { usePortfolioAnalyzer } from "@/hooks/usePortfolioAnalyzer";
 import { usePnLCalculator } from "@/hooks/usePnLCalculator";
+import { useWalletProfile } from "@/hooks/useWalletProfile";
+import { UsernameDialog } from "./UsernameDialog";
 
 export default function RightSidebar() {
   const { walletAddress, connected, connecting, connect, disconnect } = useWallet();
   const { sol, usd, isLoading: balanceLoading } = useWalletBalance(walletAddress);
   const { topHoldings, isLoading: portfolioLoading } = usePortfolioAnalyzer(walletAddress);
   const { pnlAmount, pnlPercentage, isLoading: pnlLoading } = usePnLCalculator(topHoldings);
+  const { profile, needsProfile, error: profileError } = useWalletProfile(walletAddress);
+
+  const [showUsernameDialog, setShowUsernameDialog] = useState(false);
+  const [dismissedAutoPrompt, setDismissedAutoPrompt] = useState<string | null>(null);
 
   const [topTraders] = useState([
     { rank: 1, name: 'CyberTrader_X', profit: '+234.5%', avatar: '🤖' },
@@ -33,8 +39,23 @@ export default function RightSidebar() {
   ]);
 
   const handleProfileEdit = () => {
-    console.log('Profile edit triggered');
+    setShowUsernameDialog(true);
   };
+
+  const handleProfileCreated = () => {
+    setDismissedAutoPrompt(null);
+  };
+
+  const handleDialogOpenChange = (open: boolean) => {
+    if (!open && needsProfile && !showUsernameDialog) {
+      setDismissedAutoPrompt(walletAddress);
+    }
+    setShowUsernameDialog(open);
+  };
+
+  const shouldShowDialog = walletAddress && !profileError && (
+    (needsProfile && dismissedAutoPrompt !== walletAddress) || showUsernameDialog
+  );
 
   const handleSocialInteraction = (feedId: number) => {
     console.log(`Social interaction with feed ${feedId}`);
@@ -94,9 +115,11 @@ export default function RightSidebar() {
           ) : (
             <>
               <h3 className="font-cyber text-lg cyber-glow" data-testid="text-wallet-address">
-                {walletAddress ? formatWalletAddress(walletAddress) : 'CYBER_TRADER'}
+                {profile?.username || (walletAddress ? formatWalletAddress(walletAddress) : 'CYBER_TRADER')}
               </h3>
-              <p className="text-sm font-mono text-muted-foreground mb-3">Connected</p>
+              <p className="text-sm font-mono text-muted-foreground mb-3">
+                {profile ? 'Elite Member' : 'Connected'}
+              </p>
               <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                 <div className="text-center">
                   {balanceLoading ? (
@@ -220,6 +243,16 @@ export default function RightSidebar() {
           ))}
         </div>
       </Card>
+
+      {/* Username Dialog */}
+      {shouldShowDialog && (
+        <UsernameDialog
+          open={shouldShowDialog}
+          onOpenChange={handleDialogOpenChange}
+          walletAddress={walletAddress}
+          onSuccess={handleProfileCreated}
+        />
+      )}
 
       {/* Social Feed */}
       <Card className="p-4 cyber-border">
